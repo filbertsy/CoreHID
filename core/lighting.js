@@ -221,7 +221,17 @@
       throw new Error("The saved configuration belongs to a different HID report interface.");
     }
     const output = encode(current, changes);
-    await device.sendFeatureReport(transport.reportId, output.subarray(1));
+    try {
+      // WebHID expects the report ID as the first argument and the report
+      // payload (without its ID byte) as the second argument. This matches
+      // MouseFlash's write transport.
+      await device.sendFeatureReport(transport.reportId, output.subarray(1));
+    } catch (error) {
+      const name = error && error.name ? error.name : "HIDError";
+      const message = error && error.message ? error.message : String(error);
+      throw new Error("HID feature report 0x" + transport.reportId.toString(16).padStart(2, "0") +
+        " write failed (" + name + "): " + message);
+    }
     await wait(SETTLE_MS);
     return true;
   }
