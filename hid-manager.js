@@ -34,6 +34,7 @@
         entry = {
           device,
           state: device.opened ? "connected" : "saved",
+          usbConnected: true,
           error: null,
           inputReportCount: 0,
           lastInputAt: null,
@@ -47,8 +48,9 @@
           }));
         };
         this.entries.set(device, entry);
-      } else if (device.opened) {
-        entry.state = "connected";
+      } else {
+        entry.usbConnected = true;
+        if (device.opened) entry.state = "connected";
       }
       return entry;
     }
@@ -128,6 +130,7 @@
     handleConnect(device) {
       // A reconnect event means a previously permitted device is available again.
       const entry = this.entries.get(device) || this.save(device);
+      entry.usbConnected = true;
       entry.state = device.opened ? "connected" : "saved";
       entry.error = null;
       this.emitChange("physical-connect");
@@ -139,6 +142,7 @@
       if (entry) {
         device.removeEventListener("inputreport", entry.onInputReport);
         entry.state = "saved";
+        entry.usbConnected = false;
       }
       this.emitChange("physical-disconnect");
       this.dispatchEvent(new CustomEvent("devicedisconnect", { detail: { device } }));
