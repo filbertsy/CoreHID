@@ -395,8 +395,8 @@
     });
     hidManager.addEventListener("devicedisconnect", () => notify("A saved HID device was physically disconnected."));
 
-    $(".nav-item[data-page]").forEach(button => button.addEventListener("click", () => { navigate(button.dataset.page); if (button.dataset.page === "lighting") renderLighting(); }));
-    $("[data-goto]").forEach(button => button.addEventListener("click", () => { navigate(button.dataset.goto); if (button.dataset.goto === "lighting") renderLighting(); }));
+    document.querySelectorAll(".nav-item[data-page]").forEach(button => button.addEventListener("click", () => { navigate(button.dataset.page); if (button.dataset.page === "lighting") renderLighting(); }));
+    document.querySelectorAll("[data-goto]").forEach(button => button.addEventListener("click", () => { navigate(button.dataset.goto); if (button.dataset.goto === "lighting") renderLighting(); }));
     $("#connect-main").addEventListener("click", addDevice);
     $("#add-device").addEventListener("click", addDevice);
     $("#refresh-devices").addEventListener("click", refreshDevices);
