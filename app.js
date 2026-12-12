@@ -6,6 +6,24 @@
   let hidManager;
   let devices = [];
   let toastTimer;
+  const FORGOTTEN_KEY = "corehid:forgotten-devices";
+
+  function forgottenDevices() {
+    try { return new Set(JSON.parse(localStorage.getItem(FORGOTTEN_KEY) || "[]")); }
+    catch (_) { return new Set(); }
+  }
+
+  function rememberForgotten(key) {
+    const forgotten = forgottenDevices();
+    forgotten.add(key);
+    localStorage.setItem(FORGOTTEN_KEY, JSON.stringify([...forgotten]));
+  }
+
+  function allowDeviceAgain(key) {
+    const forgotten = forgottenDevices();
+    forgotten.delete(key);
+    localStorage.setItem(FORGOTTEN_KEY, JSON.stringify([...forgotten]));
+  }
 
   function notify(message) {
     const toast = $("#toast");
@@ -58,6 +76,7 @@
   function renderDevices() {
     const groups = groupedDevices();
     const connectedGroups = groups.filter(group => group.entries.some(entry => entry.state === "connected"));
+    const usbPresentGroups = groups.filter(group => group.entries.some(entry => entry.usbConnected));
     const connectedInterfaces = devices.filter(entry => entry.state === "connected").length;
 
     $("#device-count").textContent = groups.length;
@@ -79,12 +98,12 @@
       return;
     }
 
-    const usbConnectedGroups = groups.filter(group => group.entries.some(entry => entry.state === "connected"));
+    const usbConnectedGroups = usbPresentGroups;
     const usbBanner = usbConnectedGroups.length
       ? '<div class="usb-connected-banner"><span class="usb-connected-indicator"></span><div><strong>USB Connected!</strong><small>' +
         escapeHtml(usbConnectedGroups.map(group => group.device.productName || ("HID device " + hex(group.device.vendorId) + ":" + hex(group.device.productId))).join(" · ")) +
         '</small></div></div>'
-      : "";
+      : '<div class="usb-missing-banner"><span class="usb-missing-indicator"></span><div><strong>No USB device detected</strong><small>The saved device is not currently detected by the browser. Plug it in, then refresh the list.</small></div></div>';
 
     list.innerHTML = usbBanner + groups.map((group, index) => {
       const entries = group.entries;
@@ -152,6 +171,7 @@
     $$("[data-forget]").forEach(button => button.addEventListener("click", async () => {
       const group = groupedDevices()[Number(button.dataset.forget)];
       if (!group) return;
+      rememberForgotten(group.key);
       await Promise.all(group.entries.map(entry => hidManager.forget(entry.device)));
       devices = hidManager.snapshot();
       renderDevices();
@@ -166,6 +186,7 @@
     }
     try {
       const selected = await hidManager.requestDevices();
+      selected.forEach(entry => allowDeviceAgain(identityKey(entry.device)));
       devices = hidManager.snapshot();
       renderDevices();
       const count = groupedDevices().length;
@@ -182,6 +203,10 @@
       return;
     }
     await hidManager.restore();
+    const forgotten = forgottenDevices();
+    for (const entry of hidManager.snapshot()) {
+      if (forgotten.has(identityKey(entry.device))) await hidManager.forget(entry.device);
+    }
     devices = hidManager.snapshot();
     renderDevices();
     notify(devices.length ? "Saved device permissions refreshed." : "No previously approved devices found.");
@@ -212,7 +237,11 @@
 
     renderDevices();
     if (available) {
-      hidManager.restore().then(() => {
+      hidManager.restore().then(async () => {
+        const forgotten = forgottenDevices();
+        for (const entry of hidManager.snapshot()) {
+          if (forgotten.has(identityKey(entry.device))) await hidManager.forget(entry.device);
+        }
         devices = hidManager.snapshot();
         renderDevices();
       }).catch(() => renderDevices());
