@@ -132,14 +132,16 @@
           (entry.error ? "\nError: " + entry.error : "");
       }).join("\n\n--------------------\n\n");
 
-      const action = active
-        ? '<button class="outline-button" data-disconnect="' + index + '">Disconnect</button>'
-        : '<button class="primary-button" data-connect="' + index + '">Connect</button>';
+      const connectionStatus = active === entries.length
+        ? '<span class="status-pill good">Auto-connected</span>'
+        : active > 0
+          ? '<span class="status-pill">Auto-connecting · ' + active + '/' + entries.length + '</span>'
+          : '<span class="status-pill">Waiting for device</span>';
       return '<article class="device-card">' +
         '<div class="device-card-head"><div class="device-symbol">⌁</div><div>' +
         '<div class="device-name">' + escapeHtml(first.productName || ("HID device " + hex(first.vendorId) + ":" + hex(first.productId))) + '</div>' +
         '<div class="device-sub">' + state + ' · ' + entries.length + ' HID interface' + (entries.length === 1 ? "" : "s") + '</div>' +
-        '</div><div class="device-actions">' + action +
+        '</div><div class="device-actions">' + connectionStatus +
         '<button class="outline-button" data-forget="' + index + '">Forget</button></div></div>' +
         (errors.length ? '<div class="small-note" role="status">' + escapeHtml(errors.map(entry => entry.error).join(" · ")) + '</div>' : '') +
         '<div class="device-details">' +
@@ -150,28 +152,6 @@
         '</div><details class="collection-list" id="reports-' + index + '"><summary>Inspect HID interfaces and reports</summary><pre>' +
         escapeHtml(reports) + '</pre></details></article>';
     }).join("");
-
-    $$("[data-connect]").forEach(button => button.addEventListener("click", async () => {
-      const group = groupedDevices()[Number(button.dataset.connect)];
-      if (!group) return;
-      button.disabled = true;
-      const result = await Promise.all(group.entries.map(entry => hidManager.connect(entry.device)));
-      devices = hidManager.snapshot();
-      renderDevices();
-      renderLighting();
-      const opened = result.filter(entry => entry.state === "connected").length;
-      notify(opened + " of " + result.length + " HID interface(s) connected.");
-    }));
-
-    $$("[data-disconnect]").forEach(button => button.addEventListener("click", async () => {
-      const group = groupedDevices()[Number(button.dataset.disconnect)];
-      if (!group) return;
-      await Promise.all(group.entries.map(entry => hidManager.disconnect(entry.device)));
-      devices = hidManager.snapshot();
-      renderDevices();
-      renderLighting();
-      notify("Device disconnected. Its browser permission is still saved.");
-    }));
 
     $$("[data-forget]").forEach(button => button.addEventListener("click", async () => {
       const group = groupedDevices()[Number(button.dataset.forget)];
@@ -196,7 +176,8 @@
       renderDevices();
       renderLighting();
       const count = groupedDevices().length;
-      notify(selected.length ? "Permission saved. " + count + " device card(s) available — press Connect when ready." : "No device selected.");
+      const opened = selected.filter(entry => entry.state === "connected").length;
+      notify(selected.length ? "Device permission saved. Auto-connected " + opened + " of " + selected.length + " selected HID interface(s)." : "No device selected.");
     } catch (error) {
       if (error && error.name === "NotFoundError") notify("No device selected.");
       else notify("Could not add device: " + (error && error.message ? error.message : "unknown error"));
@@ -209,6 +190,7 @@
       return;
     }
     await hidManager.restore();
+    await hidManager.autoConnect(hidManager.snapshot());
     const forgotten = forgottenDevices();
     for (const entry of hidManager.snapshot()) {
       if (forgotten.has(identityKey(entry.device))) await hidManager.forget(entry.device);
@@ -296,8 +278,8 @@
     const selectedIsOpen = Boolean(selectedEntry && selectedEntry.device.opened);
     root.innerHTML = '<div class="lighting-device-row"><label>Compatible device<select id="lighting-device">' + lightingSelectHtml(entries) + '</select></label>' +
       (selectedIsOpen
-        ? '<span class="status-pill good">HID interface open</span>'
-        : '<button class="primary-button" id="lighting-connect" ' + (lightingBusy ? "disabled" : "") + '>Connect device</button>') +
+        ? '<span class="status-pill good">Ready · auto-connected</span>'
+        : '<span class="status-pill">Connecting automatically…</span>') +
       '<button class="outline-button" id="lighting-read" ' + (!selectedIsOpen || lightingBusy ? "disabled" : "") + '>↻ Read settings</button></div>' +
       '<div class="lighting-editor"><div class="lighting-editor-head"><div><div class="eyebrow">ONBOARD LIGHTING</div><h2>Lighting effects</h2><p>Read the current profile, adjust its lighting fields, then apply.</p></div><span class="protocol-tag">SinoWealth / HID</span></div>' +
       (lightingConfig ? '<label class="lighting-effect-label">Lighting effect<select id="lighting-effect">' + effectOptions + '</select></label>' : '') +
@@ -312,30 +294,6 @@
       lightingDevice = next ? next.device : null;
       lightingConfig = null;
       renderLighting();
-    });
-
-    const connectButton = $("#lighting-connect", root);
-    if (connectButton) connectButton.addEventListener("click", async () => {
-      if (!lightingDevice || lightingBusy) return;
-      lightingBusy = true;
-      renderLighting();
-      try {
-        const entry = devices.find(item => item.device === lightingDevice);
-        if (!entry) throw new Error("The selected HID interface is no longer available.");
-        await hidManager.connect(lightingDevice);
-        devices = hidManager.snapshot();
-        const updated = devices.find(item => item.device === lightingDevice);
-        if (!updated || updated.state !== "connected") {
-          throw new Error(updated && updated.error ? updated.error : "The browser did not open this HID interface.");
-        }
-        notify("HID interface connected. You can now read lighting settings.");
-      } catch (error) {
-        notify("Connection failed: " + (error.message || "unknown error"));
-      } finally {
-        lightingBusy = false;
-        renderDevices();
-        renderLighting();
-      }
     });
 
     const readButton = $("#lighting-read", root);
@@ -456,7 +414,13 @@
         devices = hidManager.snapshot();
         renderDevices();
         renderLighting();
-      }).catch(() => { renderDevices(); renderLighting(); });
+        const failed = devices.filter(entry => entry.error);
+        if (failed.length) notify(failed.length + " HID interface(s) could not auto-connect. See interface details.");
+      }).catch(error => {
+        notify("Could not restore HID devices: " + (error.message || "unknown error"));
+        renderDevices();
+        renderLighting();
+      });
     }
   }
 
