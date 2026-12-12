@@ -61,11 +61,12 @@
         error.name = "NotSupportedError";
         throw error;
       }
-      // Request permission only. The user must press Connect on the device card
-      // before CoreHID opens the HID interface.
+      // The permission picker is the only manual step. Once granted, open
+      // every selected HID interface automatically.
       const selected = await this.hid.requestDevice({ filters: [] });
       const entries = selected.map(device => this.save(device));
-      this.emitChange("permission-saved");
+      await this.autoConnect(entries);
+      this.emitChange("permission-auto-connected");
       return entries;
     }
 
@@ -73,8 +74,15 @@
       if (!this.supported) return [];
       const granted = await this.hid.getDevices();
       const entries = granted.map(device => this.save(device));
-      this.emitChange("permissions-restored");
+      // Restore open interfaces automatically on every page load.
+      await this.autoConnect(entries);
+      this.emitChange("permissions-auto-restored");
       return entries;
+    }
+
+    async autoConnect(entries = this.snapshot()) {
+      const unique = [...new Set(entries.map(entry => entry.device))];
+      return Promise.all(unique.map(device => this.connect(device)));
     }
 
     async connect(device) {
@@ -128,13 +136,13 @@
     }
 
     handleConnect(device) {
-      // A reconnect event means a previously permitted device is available again.
+      // Re-open a previously permitted device as soon as it is plugged in.
       const entry = this.entries.get(device) || this.save(device);
       entry.usbConnected = true;
-      entry.state = device.opened ? "connected" : "saved";
       entry.error = null;
       this.emitChange("physical-connect");
       this.dispatchEvent(new CustomEvent("deviceconnect", { detail: { device } }));
+      this.connect(device);
     }
 
     handleDisconnect(device) {
