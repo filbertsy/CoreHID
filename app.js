@@ -620,7 +620,7 @@
     syncLightingNavigation();
     const entries=supportedLightingEntries().filter(entry=>window.CoreHID.Buttons.isSupported(entry.device));
     if(!entries.length){buttonDevice=null;buttonState=null;root.innerHTML='<div class="lighting-empty"><h3>No compatible mouse connected</h3><p>Connect a supported SinoWealth mouse to configure buttons and macros.</p></div>';return;}
-    if(!buttonDevice||!entries.some(e=>e.device===buttonDevice)){buttonDevice=entries[0].device;buttonState=null;macroDraft={bank:0,events:[]};}
+    if(!buttonDevice||!entries.some(e=>e.device===buttonDevice)){buttonDevice=entries[0].device;buttonState=null;macroDraft={bank:0,events:loadMacroDraft(buttonDevice,0)};}
     const selected=entries.findIndex(e=>e.device===buttonDevice);
     const opts=entries.map((e,i)=>'<option value="'+i+'"'+(i===selected?' selected':'')+'>'+escapeHtml(e.device.productName||"Compatible mouse")+'</option>').join("");
     const actions=buttonState?buttonState.actions:[];
