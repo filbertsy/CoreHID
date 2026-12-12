@@ -65,13 +65,12 @@
     // (or even requiring report 0x05 to be listed) incorrectly rejects some
     // supported mice, including the Model D V1 (258A:0033).
     const collections = device.collections || [];
-    const hasVendorCollection = collections.some(
-      collection => collection.usagePage === VENDOR_USAGE_PAGE
-    );
-    if (!hasVendorCollection) return null;
 
-    // The long configuration report may be exposed by a different collection.
-    // MouseFlash uses report 0x06 when present and otherwise defaults to 0x04.
+    // Some Chromium/macOS HID descriptors do not expose the vendor usage page
+    // consistently through the WebHID collection tree. Use the VID as the
+    // initial compatibility gate, as the Model D V1 is known to use this
+    // protocol, and inspect all exposed collections for the long report.
+    // If 0x06 is not advertised, MouseFlash's protocol defaults to 0x04.
     const hasLongConfig = collections.some(collection =>
       (collection.featureReports || []).some(report => report.reportId === REPORT_CONFIG_LONG)
     );
