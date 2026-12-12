@@ -24,9 +24,10 @@
         <button class="nav-item active" data-page="overview"><span class="nav-icon">◫</span>Overview</button>
         <button class="nav-item" data-page="devices"><span class="nav-icon">⌁</span>Devices<span class="nav-count" id="device-count">0</span></button>
         <div class="nav-section-label">CONFIGURATION</div>
-        <button class="nav-item" data-page="debounce"><span class="nav-icon">◷</span>Debounce</button>
-        <button class="nav-item" data-page="dpi"><span class="nav-icon">⌖</span>DPI & Sensitivity</button>
-        <button class="nav-item" data-page="buttons"><span class="nav-icon">▦</span>Button mapping</button>
+        <button class="nav-item" data-page="dpi"><span class="nav-icon">⌖</span>DPI</button>
+        <button class="nav-item" data-page="lighting"><span class="nav-icon">✳</span>Lighting</button>
+        <button class="nav-item" data-page="performance"><span class="nav-icon">◷</span>Performance</button>
+        <button class="nav-item" data-page="buttons"><span class="nav-icon">▦</span>Buttons & Controls</button>
         <button class="nav-item" data-page="profiles"><span class="nav-icon">▤</span>Profiles</button>
       </nav>
       <div class="sidebar-bottom">
@@ -64,7 +65,7 @@
         </div>
         <div class="section-title-row compact"><div><div class="eyebrow">GETTING STARTED</div><h2 class="section-title">The workflow</h2></div></div>
         <div class="steps-grid"><div class="step-card"><span class="step-number">01</span><div class="step-icon">⌁</div><h3>Connect</h3><p>Grant browser permission to inspect a USB or Bluetooth HID device.</p></div><div class="step-card"><span class="step-number">02</span><div class="step-icon">⌕</div><h3>Inspect</h3><p>Review device identifiers, collections, usages, and report capabilities.</p></div><div class="step-card"><span class="step-number">03</span><div class="step-icon">⚙</div><h3>Configure</h3><p>Add verified protocol adapters before attempting hardware settings.</p></div></div>
-        <div class="notice"><span class="notice-icon">i</span><div><strong>Early preview</strong><p>CoreHID currently provides device discovery and inspection only. DPI, debounce, polling-rate, lighting, and onboard-memory controls require model-specific protocol support and are not active yet.</p></div></div>
+        <div class="notice"><span class="notice-icon">i</span><div><strong>Early preview</strong><p>CoreHID currently provides device discovery and inspection only. The four configuration categories are interface previews; hardware changes require verified, model-specific protocol support.</p></div></div>
       </section>
 
       <section class="page" id="page-devices">
@@ -74,18 +75,23 @@
         <div class="notice"><span class="notice-icon">i</span><div><strong>Why does the browser ask for permission?</strong><p>WebHID requires a secure context and an explicit user gesture. Only devices you select are exposed to this page. Some devices or browsers may not support WebHID.</p></div></div>
       </section>
 
-      <section class="page" id="page-debounce">
-        <div class="page-heading"><div><div class="eyebrow">CONFIGURATION <span>/</span> INPUT TIMING</div><h1>Debounce</h1><p class="page-description">A future home for supported click-response and debounce controls.</p></div><span class="coming-pill">IN DEVELOPMENT</span></div>
-        <div class="feature-layout"><div class="feature-main"><div class="feature-icon">◷</div><h2>Click response, understood.</h2><p>Debounce behavior is controlled by mouse firmware. CoreHID will only expose adjustments when a verified device protocol provides a safe, documented way to change them.</p><div class="disabled-control"><div><strong>Debounce interval</strong><span>Unavailable until a compatible protocol adapter is installed.</span></div><div class="fake-slider"><i></i></div><b>— ms</b></div><div class="disabled-control"><div><strong>Click filtering</strong><span>Device capability not yet detected.</span></div><span class="switch disabled"></span></div></div><aside class="side-info"><div class="eyebrow">HOW IT WORKS</div><h3>Firmware-dependent</h3><p>There is no universal HID command for changing debounce. Each supported model needs protocol research and testing.</p><div class="info-divider"></div><div class="mini-label">STATUS</div><span class="coming-pill">ADAPTER REQUIRED</span></aside></div>
-      </section>
-
       <section class="page" id="page-dpi">
         <div class="page-heading"><div><div class="eyebrow">CONFIGURATION <span>/</span> POINTER CONTROL</div><h1>DPI & Sensitivity</h1><p class="page-description">Manage hardware sensitivity stages when a supported adapter becomes available.</p></div><span class="coming-pill">IN DEVELOPMENT</span></div>
         <div class="feature-layout"><div class="feature-main"><div class="feature-icon">⌖</div><h2>Make every movement count.</h2><p>Supported devices may expose multiple DPI stages, stage colors, and a current sensitivity setting. These controls are placeholders until hardware support is verified.</p><div class="dpi-preview"><div class="dpi-stage"><span>STAGE 1</span><b>400</b><i></i></div><div class="dpi-stage selected"><span>STAGE 2</span><b>800</b><i></i></div><div class="dpi-stage"><span>STAGE 3</span><b>1600</b><i></i></div><div class="dpi-stage"><span>STAGE 4</span><b>3200</b><i></i></div></div><div class="small-note">Illustrative layout only — these are not device readings or active settings.</div></div><aside class="side-info"><div class="eyebrow">CAPABILITIES</div><h3>Model-specific</h3><p>DPI ranges, step sizes, and stage counts vary by manufacturer and model.</p><div class="info-divider"></div><div class="mini-label">STATUS</div><span class="coming-pill">ADAPTER REQUIRED</span></aside></div>
       </section>
 
+            <section class="page" id="page-lighting">
+        <div class="page-heading"><div><div class="eyebrow">CONFIGURATION <span>/</span> LIGHTING</div><h1>Lighting</h1><p class="page-description">Manage lighting options when a supported device adapter is available.</p></div><span class="coming-pill">IN DEVELOPMENT</span></div>
+        <div class="feature-layout"><div class="feature-main"><div class="feature-icon">✳</div><h2>Make it yours.</h2><p>Lighting options vary by mouse. Supported devices may expose effects, colours, brightness and LED zones. These controls are previews until a verified adapter is available.</p><div class="dpi-preview"><div class="dpi-stage selected"><span>EFFECT</span><b>Static</b><i></i></div><div class="dpi-stage"><span>EFFECT</span><b>Breathing</b><i></i></div><div class="dpi-stage"><span>EFFECT</span><b>Wave</b><i></i></div><div class="dpi-stage"><span>EFFECT</span><b>Off</b><i></i></div></div><div class="small-note">Illustrative options only — no lighting commands are sent to your mouse.</div></div><aside class="side-info"><div class="eyebrow">CAPABILITIES</div><h3>Device-specific</h3><p>Some mice have RGB zones, others have a single LED or no configurable lighting.</p><div class="info-divider"></div><div class="mini-label">STATUS</div><span class="coming-pill">ADAPTER REQUIRED</span></aside></div>
+      </section>
+
+      <section class="page" id="page-performance">
+        <div class="page-heading"><div><div class="eyebrow">CONFIGURATION <span>/</span> PERFORMANCE</div><h1>Performance</h1><p class="page-description">Input response and sensor options for compatible mice.</p></div><span class="coming-pill">IN DEVELOPMENT</span></div>
+        <div class="feature-layout"><div class="feature-main"><div class="feature-icon">◷</div><h2>Fine-tune responsiveness.</h2><p>Performance settings can include polling rate, debounce and lift-off distance. Availability and valid values depend on the mouse firmware and its protocol.</p><div class="disabled-control"><div><strong>Polling rate</strong><span>Not available until a compatible protocol adapter is installed.</span></div><b>— Hz</b></div><div class="disabled-control"><div><strong>Debounce</strong><span>Firmware-specific click filtering control.</span></div><b>— ms</b></div><div class="disabled-control"><div><strong>Lift-off distance</strong><span>Sensor option not yet detected.</span></div><b>—</b></div><div class="small-note">These are inactive placeholders, not live device settings.</div></div><aside class="side-info"><div class="eyebrow">CAPABILITIES</div><h3>Firmware-dependent</h3><p>CoreHID will only show controls supported by the connected model and its verified adapter.</p><div class="info-divider"></div><div class="mini-label">STATUS</div><span class="coming-pill">ADAPTER REQUIRED</span></aside></div>
+      </section>
+
       <section class="page" id="page-buttons">
-        <div class="page-heading"><div><div class="eyebrow">CONFIGURATION <span>/</span> INPUTS</div><h1>Button mapping</h1><p class="page-description">A unified place to view and eventually remap supported mouse buttons.</p></div><span class="coming-pill">IN DEVELOPMENT</span></div>
+        <div class="page-heading"><div><div class="eyebrow">CONFIGURATION <span>/</span> INPUTS</div><h1>Buttons & Controls</h1><p class="page-description">View and eventually customize supported mouse buttons and scroll controls.</p></div><span class="coming-pill">IN DEVELOPMENT</span></div>
         <div class="feature-main full-feature"><div class="feature-icon">▦</div><h2>Your buttons, your layout.</h2><p>Button remapping requires device-specific support. CoreHID will distinguish hardware remapping from software-side shortcuts.</p><div class="button-map-grid"><div class="map-key"><span>01</span><b>Left click</b><small>Standard input</small></div><div class="map-key"><span>02</span><b>Right click</b><small>Standard input</small></div><div class="map-key"><span>03</span><b>Middle click</b><small>Standard input</small></div><div class="map-key unavailable"><span>04</span><b>Side button 1</b><small>Not detected</small></div><div class="map-key unavailable"><span>05</span><b>Side button 2</b><small>Not detected</small></div></div><div class="small-note">Generic illustration, not a reading from your connected mouse.</div></div>
       </section>
 
