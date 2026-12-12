@@ -13,6 +13,7 @@
   <script src="hid-manager.js" defer></script>
   <script src="core/lighting.js" defer></script>
   <script src="core/dpi.js" defer></script>
+  <script src="core/performance.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -28,6 +29,7 @@
         <button class="nav-item" data-page="devices"><span class="nav-icon">⌁</span>Devices<span class="nav-count" id="device-count">0</span></button>
         <button class="nav-item" data-page="lighting" style="display:none"><span class="nav-icon">✧</span>Lighting</button>
         <button class="nav-item" data-page="dpi" style="display:none"><span class="nav-icon">◎</span>DPI</button>
+        <button class="nav-item" data-page="performance" style="display:none"><span class="nav-icon">⌁</span>Performance</button>
       </nav>
       <div class="sidebar-bottom">
         <div class="connection-card">
@@ -81,6 +83,8 @@
         <div class="page-heading"><div><div class="eyebrow">HARDWARE <span>/</span> SENSOR CONFIGURATION</div><h1>DPI</h1><p class="page-description">Read, edit and apply onboard sensitivity stages.</p></div><span class="protocol-tag">SENSOR CONTROL</span></div>
         <div id="dpi-workspace"></div>
       </section>
+
+      <section class="page" id="page-performance"><div class="page-heading"><div><div class="eyebrow">HARDWARE <span>/</span> PERFORMANCE</div><h1>Performance</h1><p class="page-description">Tune click response and sensor lift-off distance.</p></div><span class="protocol-tag">SENSOR RESPONSE</span></div><div id="performance-workspace"></div></section>
 
       <section class="page" id="page-lighting">
         <div class="page-heading"><div><div class="eyebrow">HARDWARE <span>/</span> LIGHTING</div><h1>Lighting</h1><p class="page-description">Read, edit and apply onboard lighting settings.</p></div><span class="protocol-tag">PROTOCOL ENGINE</span></div>
