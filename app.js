@@ -2,7 +2,7 @@
   "use strict";
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-  const pages = ["overview", "devices", "lighting", "dpi"];
+  const pages = ["overview", "devices", "lighting", "dpi", "performance"];
   let hidManager;
   let devices = [];
   let toastTimer;
@@ -12,6 +12,10 @@
   let dpiConfig = null;
   let dpiDevice = null;
   let dpiBusy = false;
+  let performanceConfig = null;
+  let performanceDevice = null;
+  let performanceBusy = false;
+  let debounceSelection = "10";
   const FORGOTTEN_KEY = "corehid:forgotten-devices";
 
   function forgottenDevices() {
@@ -43,6 +47,7 @@
     if (!pages.includes(page)) return;
     if (page === "lighting" && !hasConnectedLightingDevice()) page = "overview";
     if (page === "dpi" && !hasConnectedDpiDevice()) page = "overview";
+    if (page === "performance" && !hasConnectedPerformanceDevice()) page = "overview";
     $$(".page").forEach(el => el.classList.toggle("active-page", el.id === "page-" + page));
     $$(".nav-item[data-page]").forEach(el => el.classList.toggle("active", el.dataset.page === page));
     $("#breadcrumb-current").textContent = page[0].toUpperCase() + page.slice(1);
@@ -226,6 +231,8 @@
 
   function hasConnectedDpiDevice() { return supportedLightingEntries().some(entry => window.CoreHID.DPI.isSupported(entry.device)); }
 
+  function hasConnectedPerformanceDevice() { return supportedLightingEntries().some(entry => window.CoreHID.Performance.isSupported(entry.device)); }
+
   function syncLightingNavigation() {
     const available = hasConnectedLightingDevice();
     const navItem = document.querySelector('.nav-item[data-page="lighting"]');
@@ -234,6 +241,11 @@
     const dpiNav = document.querySelector(".nav-item[data-page=dpi]");
     const dpiAvailable = hasConnectedDpiDevice();
     if (dpiNav) dpiNav.style.display = dpiAvailable ? "" : "none";
+    const performanceNav = document.querySelector(".nav-item[data-page=performance]");
+    const performanceAvailable = hasConnectedPerformanceDevice();
+    if (performanceNav) performanceNav.style.display = performanceAvailable ? "" : "none";
+    const performancePage = $("#page-performance");
+    if (!performanceAvailable && performancePage && performancePage.classList.contains("active-page")) navigate("overview");
     const dpiPage = $("#page-dpi");
     if (!dpiAvailable && dpiPage && dpiPage.classList.contains("active-page")) navigate("overview");
     if (!available && lightingPage && lightingPage.classList.contains("active-page")) {
@@ -485,6 +497,67 @@
     finally { dpiBusy=false;renderDpi(); }
   }
 
+
+  function renderPerformance() {
+    const root = $("#performance-workspace");
+    if (!root) return;
+    syncLightingNavigation();
+    const entries = supportedLightingEntries().filter(entry => window.CoreHID.Performance.isSupported(entry.device));
+    if (!entries.length) {
+      performanceDevice = null; performanceConfig = null;
+      root.innerHTML = '<div class="lighting-empty"><h3>No compatible performance device connected</h3><p>Connect a supported SinoWealth mouse to access debounce and lift-off settings.</p></div>';
+      return;
+    }
+    if (!performanceDevice || !entries.some(entry => entry.device === performanceDevice)) {
+      performanceDevice = entries[0].device; performanceConfig = null;
+    }
+    const selected = entries.findIndex(entry => entry.device === performanceDevice);
+    const options = entries.map((entry,index)=>'<option value="'+index+'"'+(index===selected?' selected':'')+'>'+escapeHtml(entry.device.productName||"Compatible mouse")+'</option>').join("");
+    const lodValue = performanceConfig ? performanceConfig.lod : null;
+    const locked = !performanceConfig || performanceConfig.lodLocked;
+    root.innerHTML =
+      '<div class="lighting-device-row"><label>Compatible device<select id="performance-device">'+options+'</select></label><span class="status-pill good">Ready · auto-connected</span><button class="outline-button" id="performance-read" '+(performanceBusy?'disabled':'')+'>↻ Read settings</button></div>'+
+      '<div class="lighting-editor"><div class="lighting-editor-head"><div><div class="eyebrow">SENSOR RESPONSE</div><h2>Performance tuning</h2><p>Adjust click debounce and sensor lift-off behaviour.</p></div><div class="category-header-side"><img class="category-mouse-art" src="IMG_2773.png" alt="CoreHID compatible gaming mouse"><span class="protocol-tag">SinoWealth / HID</span></div></div>'+
+      '<div class="performance-grid">'+
+      '<section class="performance-card"><div class="eyebrow">CLICK RESPONSE</div><h3>Debounce time</h3><p>Lower values reduce the debounce delay. The device protocol does not expose the current value for reading.</p><label class="performance-control">Requested debounce<select id="performance-debounce">'+[4,6,8,10,12,14,16].map(v=>'<option value="'+v+'"'+(String(v)===debounceSelection?' selected':'')+'>'+v+' ms</option>').join("")+'</select></label><button class="primary-button" id="performance-debounce-apply" '+(performanceBusy?'disabled':'')+'>Apply debounce</button><small class="performance-note">Write-only setting · current value cannot be verified by readback.</small></section>'+
+      '<section class="performance-card"><div class="eyebrow">SENSOR HEIGHT</div><h3>Lift-off distance</h3><p>Choose how high the mouse can be lifted before tracking stops.</p><label class="performance-control">Lift-off distance<select id="performance-lod" '+(locked?'disabled':'')+'><option value="1"'+(lodValue===1?' selected':'')+'>Low · 2 mm</option><option value="2"'+(lodValue===2?' selected':'')+'>High · 3 mm</option></select></label><button class="primary-button" id="performance-lod-apply" '+(!performanceConfig||locked||performanceBusy?'disabled':'')+'>Apply lift-off</button><small class="performance-note">'+(performanceConfig?(performanceConfig.lodLocked?'Firmware-managed · separate command not implemented; setting left untouched.':'Read from onboard configuration.'):'Read settings to inspect this option.')+'</small></section></div>'+
+      '<div class="lighting-footnote">CoreHID only changes documented settings. Unsupported or firmware-managed values are left untouched.</div></div>';
+    $("#performance-device",root).addEventListener("change",e=>{const entry=entries[Number(e.target.value)];performanceDevice=entry?entry.device:null;performanceConfig=null;renderPerformance();});
+    $("#performance-read",root).addEventListener("click",readPerformance);
+    $("#performance-debounce",root).addEventListener("change",e=>{debounceSelection=e.target.value;});
+    $("#performance-debounce-apply",root).addEventListener("click",applyDebounce);
+    $("#performance-lod",root).addEventListener("change",e=>{if(performanceConfig)performanceConfig.pendingLod=Number(e.target.value);});
+    $("#performance-lod-apply",root).addEventListener("click",applyLiftOff);
+  }
+
+  async function readPerformance() {
+    if(!performanceDevice||performanceBusy)return;
+    performanceBusy=true;renderPerformance();
+    try { performanceConfig=await window.CoreHID.Performance.read(performanceDevice); notify("Performance configuration read."); }
+    catch(error) { notify("Performance read failed: "+(error.message||"unknown error")); }
+    finally { performanceBusy=false;renderPerformance(); }
+  }
+
+  async function applyDebounce() {
+    if(!performanceDevice||performanceBusy)return;
+    performanceBusy=true;renderPerformance();
+    try { await window.CoreHID.Performance.setDebounce(performanceDevice,Number(debounceSelection)); notify("Debounce command sent ("+debounceSelection+" ms)."); }
+    catch(error) { notify("Debounce write failed: "+(error.message||"unknown error")); }
+    finally { performanceBusy=false;renderPerformance(); }
+  }
+
+  async function applyLiftOff() {
+    if(!performanceDevice||!performanceConfig||performanceConfig.lodLocked||performanceBusy)return;
+    const select=$("#performance-lod");
+    performanceBusy=true;renderPerformance();
+    try {
+      await window.CoreHID.Performance.writeLiftOff(performanceDevice,performanceConfig,Number(select?select.value:performanceConfig.pendingLod));
+      performanceConfig=await window.CoreHID.Performance.read(performanceDevice);
+      notify("Lift-off setting written and verified.");
+    } catch(error) { notify("Lift-off write failed: "+(error.message||"unknown error")); }
+    finally { performanceBusy=false;renderPerformance(); }
+  }
+
   function init() {
     hidManager = new window.CoreHID.HIDManager();
     devices = hidManager.snapshot();
@@ -494,14 +567,15 @@
       renderDevices();
       renderLighting();
       renderDpi();
+      renderPerformance();
     });
     hidManager.addEventListener("inputreport", () => {
       // Deliberately do not redraw the entire device list for every mouse movement.
     });
     hidManager.addEventListener("devicedisconnect", () => notify("A saved HID device was physically disconnected."));
 
-    document.querySelectorAll(".nav-item[data-page]").forEach(button => button.addEventListener("click", () => { navigate(button.dataset.page); if (button.dataset.page === "lighting") renderLighting(); if (button.dataset.page === "dpi") renderDpi(); }));
-    document.querySelectorAll("[data-goto]").forEach(button => button.addEventListener("click", () => { navigate(button.dataset.goto); if (button.dataset.goto === "lighting") renderLighting(); if (button.dataset.goto === "dpi") renderDpi(); }));
+    document.querySelectorAll(".nav-item[data-page]").forEach(button => button.addEventListener("click", () => { navigate(button.dataset.page); if (button.dataset.page === "lighting") renderLighting(); if (button.dataset.page === "dpi") renderDpi(); if (button.dataset.page === "performance") renderPerformance(); }));
+    document.querySelectorAll("[data-goto]").forEach(button => button.addEventListener("click", () => { navigate(button.dataset.goto); if (button.dataset.goto === "lighting") renderLighting(); if (button.dataset.goto === "dpi") renderDpi(); if (button.dataset.goto === "performance") renderPerformance(); }));
     $("#connect-main").addEventListener("click", addDevice);
     $("#add-device").addEventListener("click", addDevice);
     $("#refresh-devices").addEventListener("click", refreshDevices);
@@ -513,6 +587,7 @@
     renderDevices();
     renderLighting();
     renderDpi();
+    renderPerformance();
     if (available) {
       hidManager.restore().then(async () => {
         const forgotten = forgottenDevices();
@@ -523,6 +598,7 @@
         renderDevices();
         renderLighting();
         renderDpi();
+        renderPerformance();
         const failed = devices.filter(entry => entry.error);
         if (failed.length) notify(failed.length + " HID interface(s) could not auto-connect. See interface details.");
       }).catch(error => {
@@ -530,6 +606,7 @@
         renderDevices();
         renderLighting();
         renderDpi();
+        renderPerformance();
       });
     }
   }
