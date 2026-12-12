@@ -10,3 +10,36 @@
 .usb-missing-indicator{width:9px;height:9px;flex:0 0 9px;border-radius:50%;background:#ff737d;box-shadow:0 0 12px #ff737d66}
 .usb-missing-banner strong{display:block;font-size:11px;font-weight:800;letter-spacing:.2px}
 .usb-missing-banner small{display:block;margin-top:3px;color:#e5aeb2;font-size:9px;line-height:1.5}
+
+/* CoreHID lighting workspace */
+.protocol-tag,.status-pill{display:inline-flex;align-items:center;border:1px solid #35465e;border-radius:20px;padding:6px 9px;color:#a9c7f4;background:#1b2636;font:8px var(--mono);letter-spacing:.5px;white-space:nowrap}
+.status-pill.good{border-color:#286747;background:#173729;color:#8ce0b3}
+.lighting-empty{min-height:300px;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:35px 20px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.lighting-empty h3{font-size:14px;margin:0 0 7px}
+.lighting-empty p{font-size:10px;line-height:1.8;color:#8d97a6;max-width:520px;margin:0 0 17px}
+.lighting-device-row{display:flex;align-items:flex-end;gap:10px;margin-bottom:13px;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:14px}
+.lighting-device-row label,.lighting-effect-label{display:flex;flex-direction:column;gap:7px;flex:1;color:#9ca8b8;font:9px var(--mono);letter-spacing:.5px}
+.lighting-device-row select,.lighting-effect-label select,.lighting-field select{background:#11161d;border:1px solid #384454;border-radius:6px;color:#e6edf7;padding:10px;font:11px var(--font);min-width:0}
+.lighting-editor{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:22px}
+.lighting-editor-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:21px}
+.lighting-editor-head h2{font-size:18px;letter-spacing:-.5px;margin:0 0 5px}
+.lighting-editor-head p{font-size:10px;color:#8793a3;margin:0;line-height:1.6}
+.lighting-read-state{display:flex;align-items:center;gap:10px;margin-bottom:13px;font-size:9px;color:#8390a1}
+.lighting-effect-label{max-width:420px;margin-bottom:20px}
+.lighting-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.lighting-field{display:flex;flex-direction:column;gap:9px;padding:14px;background:#1c222b;border:1px solid #303946;border-radius:8px;color:#cbd4e0;font-size:10px}
+.lighting-field>span{display:flex;justify-content:space-between;align-items:center}
+.lighting-field>span b{font:11px var(--mono);color:#a9c8f8}
+.lighting-field input[type=range]{width:100%;accent-color:#83aff5}
+.lighting-field small{font-size:8px;color:#788596}
+.lighting-colors{grid-column:1/-1;padding:14px;background:#1c222b;border:1px solid #303946;border-radius:8px}
+.lighting-field-heading{font-size:10px;color:#cbd4e0;margin-bottom:12px}
+.color-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.color-field{display:flex;align-items:center;gap:8px;background:#151a21;border:1px solid #303946;border-radius:6px;padding:8px;color:#9ca8b8;font-size:9px}
+.color-field input{width:28px;height:25px;padding:0;border:0;background:transparent;cursor:pointer}
+.color-field input:disabled{opacity:.25;cursor:not-allowed}
+.lighting-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);margin-top:20px;padding-top:16px}
+.lighting-actions span{font-size:9px;color:#7f8b9b}
+.lighting-actions button:disabled,.lighting-device-row button:disabled{opacity:.45;cursor:not-allowed}
+.lighting-footnote{font-size:9px;line-height:1.7;color:#727e8d;padding:12px 3px}
+@media(max-width:760px){.lighting-controls{grid-template-columns:1fr}.lighting-device-row{align-items:stretch;flex-direction:column}.color-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lighting-editor{padding:16px}.lighting-editor-head{flex-direction:column}.lighting-actions{align-items:flex-start;flex-direction:column}}
