@@ -221,8 +221,10 @@
 
 
   function supportedLightingEntries() {
+    // Show compatible devices even when their HID interface is not open yet.
+    // The Lighting page can then offer an explicit Connect action instead of
+    // incorrectly reporting that no compatible mouse exists.
     return devices.filter(entry =>
-      entry.state === "connected" &&
       window.CoreHID.Lighting.isSupported(entry.device)
     );
   }
@@ -242,7 +244,7 @@
     if (!entries.length) {
       lightingDevice = null;
       lightingConfig = null;
-      root.innerHTML = '<div class="lighting-empty"><div class="empty-graphic"><span>✧</span></div><h3>No compatible connected mouse</h3><p>Connect a mouse exposing the SinoWealth vendor feature reports (usage page 0xFF00, report 0x05 and report 0x04 or 0x06). Supported vendor IDs: 258A and 3794.</p><button class="primary-button" data-lighting-goto-devices>Open Devices</button></div>';
+      root.innerHTML = '<div class="lighting-empty"><div class="empty-graphic"><span>✧</span></div><h3>No supported mouse permission found</h3><p>Add the Model D in Devices first. CoreHID currently checks Glorious-compatible vendor IDs 258A and 3794.</p><button class="primary-button" data-lighting-goto-devices>Open Devices</button></div>';
       const go = root.querySelector("[data-lighting-goto-devices]");
       if (go) go.addEventListener("click", () => navigate("devices"));
       return;
@@ -290,7 +292,13 @@
       controls += '<div class="lighting-controls">' + fields.join("") + '</div>';
     }
 
-    root.innerHTML = '<div class="lighting-device-row"><label>Connected device<select id="lighting-device">' + lightingSelectHtml(entries) + '</select></label><button class="outline-button" id="lighting-read" ' + (lightingBusy ? "disabled" : "") + '>↻ Read settings</button></div>' +
+    const selectedEntry = entries[selectedIndex];
+    const selectedIsOpen = Boolean(selectedEntry && selectedEntry.device.opened);
+    root.innerHTML = '<div class="lighting-device-row"><label>Compatible device<select id="lighting-device">' + lightingSelectHtml(entries) + '</select></label>' +
+      (selectedIsOpen
+        ? '<span class="status-pill good">HID interface open</span>'
+        : '<button class="primary-button" id="lighting-connect" ' + (lightingBusy ? "disabled" : "") + '>Connect device</button>') +
+      '<button class="outline-button" id="lighting-read" ' + (!selectedIsOpen || lightingBusy ? "disabled" : "") + '>↻ Read settings</button></div>' +
       '<div class="lighting-editor"><div class="lighting-editor-head"><div><div class="eyebrow">ONBOARD LIGHTING</div><h2>Lighting effects</h2><p>Read the current profile, adjust its lighting fields, then apply.</p></div><span class="protocol-tag">SinoWealth / HID</span></div>' +
       (lightingConfig ? '<label class="lighting-effect-label">Lighting effect<select id="lighting-effect">' + effectOptions + '</select></label>' : '') +
       controls +
@@ -304,6 +312,30 @@
       lightingDevice = next ? next.device : null;
       lightingConfig = null;
       renderLighting();
+    });
+
+    const connectButton = $("#lighting-connect", root);
+    if (connectButton) connectButton.addEventListener("click", async () => {
+      if (!lightingDevice || lightingBusy) return;
+      lightingBusy = true;
+      renderLighting();
+      try {
+        const entry = devices.find(item => item.device === lightingDevice);
+        if (!entry) throw new Error("The selected HID interface is no longer available.");
+        await hidManager.connect(lightingDevice);
+        devices = hidManager.snapshot();
+        const updated = devices.find(item => item.device === lightingDevice);
+        if (!updated || updated.state !== "connected") {
+          throw new Error(updated && updated.error ? updated.error : "The browser did not open this HID interface.");
+        }
+        notify("HID interface connected. You can now read lighting settings.");
+      } catch (error) {
+        notify("Connection failed: " + (error.message || "unknown error"));
+      } finally {
+        lightingBusy = false;
+        renderDevices();
+        renderLighting();
+      }
     });
 
     const readButton = $("#lighting-read", root);
