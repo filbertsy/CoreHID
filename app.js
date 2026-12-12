@@ -2,7 +2,7 @@
   "use strict";
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-  const pages = ["overview","devices","debounce","dpi","buttons","profiles","settings"];
+  const pages = ["overview","devices","dpi","lighting","performance","buttons","profiles","settings"];
   let devices = [];
   let profiles = [];
   let toastTimer;
@@ -19,7 +19,7 @@
     if (!pages.includes(page)) return;
     $$(".page").forEach(el => el.classList.toggle("active-page", el.id === "page-" + page));
     $$(".nav-item[data-page]").forEach(el => el.classList.toggle("active", el.dataset.page === page));
-    $("#breadcrumb-current").textContent = page === "dpi" ? "DPI & Sensitivity" : page === "buttons" ? "Button mapping" : page[0].toUpperCase() + page.slice(1);
+    $("#breadcrumb-current").textContent = page === "buttons" ? "Buttons & Controls" : page[0].toUpperCase() + page.slice(1);
     window.scrollTo({top:0,behavior:"smooth"});
   }
 
