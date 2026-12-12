@@ -2,13 +2,16 @@
   "use strict";
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-  const pages = ["overview", "devices", "lighting"];
+  const pages = ["overview", "devices", "lighting", "dpi"];
   let hidManager;
   let devices = [];
   let toastTimer;
   let lightingConfig = null;
   let lightingDevice = null;
   let lightingBusy = false;
+  let dpiConfig = null;
+  let dpiDevice = null;
+  let dpiBusy = false;
   const FORGOTTEN_KEY = "corehid:forgotten-devices";
 
   function forgottenDevices() {
@@ -39,6 +42,7 @@
   function navigate(page) {
     if (!pages.includes(page)) return;
     if (page === "lighting" && !hasConnectedLightingDevice()) page = "overview";
+    if (page === "dpi" && !hasConnectedDpiDevice()) page = "overview";
     $$(".page").forEach(el => el.classList.toggle("active-page", el.id === "page-" + page));
     $$(".nav-item[data-page]").forEach(el => el.classList.toggle("active", el.dataset.page === page));
     $("#breadcrumb-current").textContent = page[0].toUpperCase() + page.slice(1);
@@ -176,6 +180,7 @@
       devices = hidManager.snapshot();
       renderDevices();
       renderLighting();
+      renderDpi();
       const count = groupedDevices().length;
       const opened = selected.filter(entry => entry.state === "connected").length;
       notify(selected.length ? "Device permission saved. Auto-connected " + opened + " of " + selected.length + " selected HID interface(s)." : "No device selected.");
@@ -199,6 +204,7 @@
     devices = hidManager.snapshot();
     renderDevices();
     renderLighting();
+    renderDpi();
     notify(devices.length ? "Saved device permissions refreshed." : "No previously approved devices found.");
   }
 
@@ -218,11 +224,18 @@
     return supportedLightingEntries().length > 0;
   }
 
+  function hasConnectedDpiDevice() { return supportedLightingEntries().some(entry => window.CoreHID.DPI.isSupported(entry.device)); }
+
   function syncLightingNavigation() {
     const available = hasConnectedLightingDevice();
     const navItem = document.querySelector('.nav-item[data-page="lighting"]');
     const lightingPage = $("#page-lighting");
     if (navItem) navItem.style.display = available ? "" : "none";
+    const dpiNav = document.querySelector(".nav-item[data-page=dpi]");
+    const dpiAvailable = hasConnectedDpiDevice();
+    if (dpiNav) dpiNav.style.display = dpiAvailable ? "" : "none";
+    const dpiPage = $("#page-dpi");
+    if (!dpiAvailable && dpiPage && dpiPage.classList.contains("active-page")) navigate("overview");
     if (!available && lightingPage && lightingPage.classList.contains("active-page")) {
       navigate("overview");
     }
@@ -397,6 +410,74 @@
     }
   }
 
+
+  function renderDpi() {
+    const root = $("#dpi-workspace");
+    if (!root) return;
+    syncLightingNavigation();
+    const entries = supportedLightingEntries().filter(entry => window.CoreHID.DPI.isSupported(entry.device));
+    if (!entries.length) { dpiDevice = null; dpiConfig = null; root.innerHTML = ""; return; }
+    if (!dpiDevice || !entries.some(entry => entry.device === dpiDevice)) { dpiDevice = entries[0].device; dpiConfig = null; }
+    const selectedIndex = entries.findIndex(entry => entry.device === dpiDevice);
+    const sensor = dpiConfig ? dpiConfig.sensor : null;
+    let stageHtml = "";
+    if (dpiConfig) stageHtml = dpiConfig.slots.map((slot,i) =>
+      '<div class="dpi-stage"><label class="dpi-stage-toggle"><input type="checkbox" data-dpi-enabled="' + i + '" ' + (slot.enabled ? "checked" : "") + '><span>Stage ' + (i+1) + '</span></label>' +
+      '<label>DPI X<input type="number" min="100" max="' + sensor.maxDpi + '" step="100" data-dpi-x="' + i + '" value="' + slot.x + '" ' + (!slot.enabled ? "disabled" : "") + '></label>' +
+      '<label class="dpi-y-field">DPI Y<input type="number" min="100" max="' + sensor.maxDpi + '" step="100" data-dpi-y="' + i + '" value="' + slot.y + '" ' + (!slot.enabled || !dpiConfig.xyIndependent ? "disabled" : "") + '></label></div>'
+    ).join("");
+    root.innerHTML =
+      '<div class="lighting-device-row"><label>Compatible device<select id="dpi-device">' + lightingSelectHtml(entries) + '</select></label>' +
+      '<span class="status-pill ' + (dpiDevice.opened ? "good" : "") + '">' + (dpiDevice.opened ? "Ready · auto-connected" : "Waiting for connection") + '</span>' +
+      '<button class="outline-button" id="dpi-read" ' + (!dpiDevice.opened || dpiBusy ? "disabled" : "") + '>↻ Read settings</button></div>' +
+      '<div class="lighting-editor"><div class="lighting-editor-head"><div><div class="eyebrow">SENSOR CONFIGURATION</div><h2>DPI stages</h2><p>Configure the sensitivity stages stored onboard.</p></div><span class="protocol-tag">SinoWealth / HID</span></div>' +
+      (dpiConfig ? '<div class="dpi-info"><span>Sensor <b>' + escapeHtml(sensor.name) + '</b></span><span>Maximum <b>' + sensor.maxDpi.toLocaleString() + ' DPI</b></span><span>Active stage <b>' + (dpiConfig.activeSlot+1) + '</b></span></div>' +
+      '<label class="dpi-independent"><input id="dpi-independent" type="checkbox" ' + (dpiConfig.xyIndependent ? "checked" : "") + '> Separate X and Y sensitivity</label>' +
+      '<label class="lighting-effect-label">Active DPI stage<select id="dpi-active">' + dpiConfig.slots.map((s,i) => '<option value="' + i + '" ' + (dpiConfig.activeSlot === i ? "selected" : "") + ' ' + (!s.enabled ? "disabled" : "") + '>Stage ' + (i+1) + ' · ' + s.x.toLocaleString() + ' DPI</option>').join("") + '</select></label>' +
+      '<div class="dpi-stage-grid">' + stageHtml + '</div>' :
+      '<div class="lighting-read-state"><span class="status-pill">Read the mouse configuration to begin</span></div>') +
+      '<div class="lighting-actions"><span id="dpi-status" role="status">Changes are not sent until Apply.</span><button class="primary-button" id="dpi-apply" ' + (!dpiConfig || dpiBusy ? "disabled" : "") + '>Apply DPI settings</button></div></div>' +
+      '<div class="lighting-footnote">At least one DPI stage must remain enabled. Sensor range is read from the mouse configuration where supported.</div>';
+    const deviceSelect = $("#dpi-device",root);
+    deviceSelect.value = String(Math.max(0,selectedIndex));
+    deviceSelect.addEventListener("change",()=>{dpiDevice=entries[Number(deviceSelect.value)].device;dpiConfig=null;renderDpi();});
+    $("#dpi-read",root).addEventListener("click",readDpiConfig);
+    const independent=$("#dpi-independent",root);
+    if(independent) independent.addEventListener("change",()=>{dpiConfig.xyIndependent=independent.checked;renderDpi();});
+    const active=$("#dpi-active",root);
+    if(active) active.addEventListener("change",()=>{dpiConfig.activeSlot=Number(active.value);renderDpi();});
+    root.querySelectorAll("[data-dpi-enabled]").forEach(input=>input.addEventListener("change",()=>{
+      dpiConfig.slots[Number(input.dataset.dpiEnabled)].enabled=input.checked;
+      if(!dpiConfig.slots[dpiConfig.activeSlot].enabled) dpiConfig.activeSlot=dpiConfig.slots.findIndex(s=>s.enabled);
+      renderDpi();
+    }));
+    root.querySelectorAll("[data-dpi-x]").forEach(input=>input.addEventListener("change",()=>{
+      const slot=dpiConfig.slots[Number(input.dataset.dpiX)];slot.x=Number(input.value);if(!dpiConfig.xyIndependent)slot.y=slot.x;
+    }));
+    root.querySelectorAll("[data-dpi-y]").forEach(input=>input.addEventListener("change",()=>{dpiConfig.slots[Number(input.dataset.dpiY)].y=Number(input.value);}));
+    const apply=$("#dpi-apply",root);if(apply)apply.addEventListener("click",applyDpiConfig);
+  }
+
+  async function readDpiConfig() {
+    if(!dpiDevice||dpiBusy)return;
+    dpiBusy=true;renderDpi();
+    try { dpiConfig=await window.CoreHID.DPI.read(dpiDevice);notify("DPI configuration read from the mouse."); }
+    catch(error) { notify("DPI read failed: "+(error.message||"unknown error")); }
+    finally { dpiBusy=false;renderDpi(); }
+  }
+
+  async function applyDpiConfig() {
+    if(!dpiDevice||!dpiConfig||dpiBusy)return;
+    dpiBusy=true;renderDpi();
+    try {
+      const changes={slots:dpiConfig.slots.map(slot=>({...slot})),activeSlot:dpiConfig.activeSlot,xyIndependent:dpiConfig.xyIndependent};
+      await window.CoreHID.DPI.write(dpiDevice,dpiConfig,changes);
+      try { dpiConfig=await window.CoreHID.DPI.read(dpiDevice);notify("DPI settings written and verified."); }
+      catch(error) { notify("DPI write sent, but verification read failed: "+(error.message||"unknown error")); }
+    } catch(error) { notify("DPI write failed: "+(error.message||"unknown error")); }
+    finally { dpiBusy=false;renderDpi(); }
+  }
+
   function init() {
     hidManager = new window.CoreHID.HIDManager();
     devices = hidManager.snapshot();
@@ -405,14 +486,15 @@
       devices = hidManager.snapshot();
       renderDevices();
       renderLighting();
+      renderDpi();
     });
     hidManager.addEventListener("inputreport", () => {
       // Deliberately do not redraw the entire device list for every mouse movement.
     });
     hidManager.addEventListener("devicedisconnect", () => notify("A saved HID device was physically disconnected."));
 
-    document.querySelectorAll(".nav-item[data-page]").forEach(button => button.addEventListener("click", () => { navigate(button.dataset.page); if (button.dataset.page === "lighting") renderLighting(); }));
-    document.querySelectorAll("[data-goto]").forEach(button => button.addEventListener("click", () => { navigate(button.dataset.goto); if (button.dataset.goto === "lighting") renderLighting(); }));
+    document.querySelectorAll(".nav-item[data-page]").forEach(button => button.addEventListener("click", () => { navigate(button.dataset.page); if (button.dataset.page === "lighting") renderLighting(); if (button.dataset.page === "dpi") renderDpi(); }));
+    document.querySelectorAll("[data-goto]").forEach(button => button.addEventListener("click", () => { navigate(button.dataset.goto); if (button.dataset.goto === "lighting") renderLighting(); if (button.dataset.goto === "dpi") renderDpi(); }));
     $("#connect-main").addEventListener("click", addDevice);
     $("#add-device").addEventListener("click", addDevice);
     $("#refresh-devices").addEventListener("click", refreshDevices);
@@ -423,6 +505,7 @@
 
     renderDevices();
     renderLighting();
+    renderDpi();
     if (available) {
       hidManager.restore().then(async () => {
         const forgotten = forgottenDevices();
@@ -432,12 +515,14 @@
         devices = hidManager.snapshot();
         renderDevices();
         renderLighting();
+        renderDpi();
         const failed = devices.filter(entry => entry.error);
         if (failed.length) notify(failed.length + " HID interface(s) could not auto-connect. See interface details.");
       }).catch(error => {
         notify("Could not restore HID devices: " + (error.message || "unknown error"));
         renderDevices();
         renderLighting();
+        renderDpi();
       });
     }
   }
