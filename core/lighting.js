@@ -59,22 +59,25 @@
   function findTransport(device) {
     if (!device || !VENDOR_IDS.has(device.vendorId)) return null;
 
-    // MouseFlash's implementation only requires a vendor-defined collection.
-    // Chromium does not consistently expose every feature report descriptor
-    // in that collection, so requiring reports 0x05 and 0x04 to appear together
-    // (or even requiring report 0x05 to be listed) incorrectly rejects some
-    // supported mice, including the Model D V1 (258A:0033).
+    // A Model D exposes multiple HID interfaces. Only its vendor-defined
+    // lighting interface advertises feature reports 0x05 and 0x04/0x06.
+    // The keyboard/consumer interfaces must not be selected just because
+    // they share the same VID and PID.
     const collections = device.collections || [];
-
-    // Some Chromium/macOS HID descriptors do not expose the vendor usage page
-    // consistently through the WebHID collection tree. Use the VID as the
-    // initial compatibility gate, as the Model D V1 is known to use this
-    // protocol, and inspect all exposed collections for the long report.
-    // If 0x06 is not advertised, MouseFlash's protocol defaults to 0x04.
-    const hasLongConfig = collections.some(collection =>
-      (collection.featureReports || []).some(report => report.reportId === REPORT_CONFIG_LONG)
+    const vendorCollections = collections.filter(collection =>
+      collection.usagePage === VENDOR_USAGE_PAGE
     );
-    return { reportId: hasLongConfig ? REPORT_CONFIG_LONG : REPORT_CONFIG };
+    const featureIds = new Set(vendorCollections.flatMap(collection =>
+      (collection.featureReports || []).map(report => report.reportId)
+    ));
+
+    if (!featureIds.has(REPORT_CMD)) return null;
+    const configReportId = featureIds.has(REPORT_CONFIG_LONG)
+      ? REPORT_CONFIG_LONG
+      : featureIds.has(REPORT_CONFIG) ? REPORT_CONFIG : null;
+    if (configReportId === null) return null;
+
+    return { reportId: configReportId };
   }
 
   function assertReady(device) {
