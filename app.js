@@ -447,8 +447,15 @@
     const active=$("#dpi-active",root);
     if(active) active.addEventListener("change",()=>{dpiConfig.activeSlot=Number(active.value);renderDpi();});
     root.querySelectorAll("[data-dpi-enabled]").forEach(input=>input.addEventListener("change",()=>{
-      dpiConfig.slots[Number(input.dataset.dpiEnabled)].enabled=input.checked;
-      if(!dpiConfig.slots[dpiConfig.activeSlot].enabled) dpiConfig.activeSlot=dpiConfig.slots.findIndex(s=>s.enabled);
+      const slotIndex=Number(input.dataset.dpiEnabled);
+      dpiConfig.slots[slotIndex].enabled=input.checked;
+      if(!dpiConfig.slots.some(slot=>slot.enabled)){
+        dpiConfig.slots[slotIndex].enabled=true;
+        input.checked=true;
+        notify("At least one DPI stage must remain enabled.");
+        return;
+      }
+      if(!dpiConfig.slots[dpiConfig.activeSlot].enabled) dpiConfig.activeSlot=dpiConfig.slots.findIndex(slot=>slot.enabled);
       renderDpi();
     }));
     root.querySelectorAll("[data-dpi-x]").forEach(input=>input.addEventListener("change",()=>{
