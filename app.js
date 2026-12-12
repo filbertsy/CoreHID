@@ -38,6 +38,7 @@
 
   function navigate(page) {
     if (!pages.includes(page)) return;
+    if (page === "lighting" && !hasConnectedLightingDevice()) page = "overview";
     $$(".page").forEach(el => el.classList.toggle("active-page", el.id === "page-" + page));
     $$(".nav-item[data-page]").forEach(el => el.classList.toggle("active", el.dataset.page === page));
     $("#breadcrumb-current").textContent = page[0].toUpperCase() + page.slice(1);
@@ -203,12 +204,28 @@
 
 
   function supportedLightingEntries() {
-    // Show compatible devices even when their HID interface is not open yet.
-    // The Lighting page can then offer an explicit Connect action instead of
-    // incorrectly reporting that no compatible mouse exists.
+    // Lighting is available only while a compatible physical device is
+    // present and its HID interface is open.
     return devices.filter(entry =>
+      entry.usbConnected &&
+      entry.state === "connected" &&
+      entry.device.opened &&
       window.CoreHID.Lighting.isSupported(entry.device)
     );
+  }
+
+  function hasConnectedLightingDevice() {
+    return supportedLightingEntries().length > 0;
+  }
+
+  function syncLightingNavigation() {
+    const available = hasConnectedLightingDevice();
+    const navItem = document.querySelector('.nav-item[data-page="lighting"]');
+    const lightingPage = $("#page-lighting");
+    if (navItem) navItem.style.display = available ? "" : "none";
+    if (!available && lightingPage && lightingPage.classList.contains("active-page")) {
+      navigate("overview");
+    }
   }
 
   function lightingSelectHtml(entries) {
@@ -222,6 +239,7 @@
   function renderLighting() {
     const root = $("#lighting-workspace");
     if (!root) return;
+    syncLightingNavigation();
     const entries = supportedLightingEntries();
     if (!entries.length) {
       lightingDevice = null;
