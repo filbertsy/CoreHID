@@ -312,7 +312,7 @@
         ? '<span class="status-pill good">Ready · auto-connected</span>'
         : '<span class="status-pill">Connecting automatically…</span>') +
       '<button class="outline-button" id="lighting-read" ' + (!selectedIsOpen || lightingBusy ? "disabled" : "") + '>↻ Read settings</button></div>' +
-      '<div class="lighting-editor"><div class="lighting-editor-head"><div><div class="eyebrow">ONBOARD LIGHTING</div><h2>Lighting effects</h2><p>Read the current profile, adjust its lighting fields, then apply.</p></div><span class="protocol-tag">SinoWealth / HID</span></div>' +
+      '<div class="lighting-editor"><div class="lighting-editor-head"><div><div class="eyebrow">ONBOARD LIGHTING</div><h2>Lighting effects</h2><p>Read the current profile, adjust its lighting fields, then apply.</p></div><div class="category-header-side"><img class="category-mouse-art" src="IMG_2773.png" alt="CoreHID compatible gaming mouse"><span class="protocol-tag">SinoWealth / HID</span></div></div>' +
       (lightingConfig ? '<label class="lighting-effect-label">Lighting effect<select id="lighting-effect">' + effectOptions + '</select></label>' : '') +
       controls +
       '<div class="lighting-actions"><span id="lighting-status" role="status">Changes are not sent until Apply.</span><button class="primary-button" id="lighting-apply" ' + (!lightingConfig || lightingBusy ? "disabled" : "") + '>Apply lighting</button></div></div>' +
@@ -430,7 +430,7 @@
       '<div class="lighting-device-row"><label>Compatible device<select id="dpi-device">' + lightingSelectHtml(entries) + '</select></label>' +
       '<span class="status-pill ' + (dpiDevice.opened ? "good" : "") + '">' + (dpiDevice.opened ? "Ready · auto-connected" : "Waiting for connection") + '</span>' +
       '<button class="outline-button" id="dpi-read" ' + (!dpiDevice.opened || dpiBusy ? "disabled" : "") + '>↻ Read settings</button></div>' +
-      '<div class="lighting-editor"><div class="lighting-editor-head"><div><div class="eyebrow">SENSOR CONFIGURATION</div><h2>DPI stages</h2><p>Configure the sensitivity stages stored onboard.</p></div><span class="protocol-tag">SinoWealth / HID</span></div>' +
+      '<div class="lighting-editor"><div class="lighting-editor-head"><div><div class="eyebrow">SENSOR CONFIGURATION</div><h2>DPI stages</h2><p>Configure the sensitivity stages stored onboard.</p></div><div class="category-header-side"><img class="category-mouse-art" src="IMG_2773.png" alt="CoreHID compatible gaming mouse"><span class="protocol-tag">SinoWealth / HID</span></div></div>' +
       (dpiConfig ? '<div class="dpi-info"><span>Sensor <b>' + escapeHtml(sensor.name) + '</b></span><span>Maximum <b>' + sensor.maxDpi.toLocaleString() + ' DPI</b></span><span>Active stage <b>' + (dpiConfig.activeSlot+1) + '</b></span></div>' +
       '<label class="dpi-independent"><input id="dpi-independent" type="checkbox" ' + (dpiConfig.xyIndependent ? "checked" : "") + '> Separate X and Y sensitivity</label>' +
       '<label class="lighting-effect-label">Active DPI stage<select id="dpi-active">' + dpiConfig.slots.map((s,i) => '<option value="' + i + '" ' + (dpiConfig.activeSlot === i ? "selected" : "") + ' ' + (!s.enabled ? "disabled" : "") + '>Stage ' + (i+1) + ' · ' + s.x.toLocaleString() + ' DPI</option>').join("") + '</select></label>' +
