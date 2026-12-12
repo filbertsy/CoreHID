@@ -79,7 +79,14 @@
       return;
     }
 
-    list.innerHTML = groups.map((group, index) => {
+    const usbConnectedGroups = groups.filter(group => group.entries.some(entry => entry.state === "connected"));
+    const usbBanner = usbConnectedGroups.length
+      ? '<div class="usb-connected-banner"><span class="usb-connected-indicator"></span><div><strong>USB Connected!</strong><small>' +
+        escapeHtml(usbConnectedGroups.map(group => group.device.productName || ("HID device " + hex(group.device.vendorId) + ":" + hex(group.device.productId))).join(" · ")) +
+        '</small></div></div>'
+      : "";
+
+    list.innerHTML = usbBanner + groups.map((group, index) => {
       const entries = group.entries;
       const active = entries.filter(entry => entry.state === "connected").length;
       const errors = entries.filter(entry => entry.error);
