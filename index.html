@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="styles.css">
   <script src="hid-manager.js" defer></script>
   <script src="core/lighting.js" defer></script>
+  <script src="core/dpi.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -25,7 +26,8 @@
       <nav class="nav-list" aria-label="Main navigation">
         <button class="nav-item active" data-page="overview"><span class="nav-icon">◫</span>Overview</button>
         <button class="nav-item" data-page="devices"><span class="nav-icon">⌁</span>Devices<span class="nav-count" id="device-count">0</span></button>
-        <button class="nav-item" data-page="lighting"><span class="nav-icon">✧</span>Lighting</button>
+        <button class="nav-item" data-page="lighting" style="display:none"><span class="nav-icon">✧</span>Lighting</button>
+        <button class="nav-item" data-page="dpi" style="display:none"><span class="nav-icon">◎</span>DPI</button>
       </nav>
       <div class="sidebar-bottom">
         <div class="connection-card">
@@ -73,6 +75,11 @@
         <div class="device-toolbar"><div class="toolbar-title">SAVED DEVICES <span class="count-chip" id="devices-total">0</span></div><button class="quiet-button" id="refresh-devices">↻ Refresh list</button></div>
         <div id="device-list" class="device-list"><div class="empty-state"><div class="empty-graphic"><span>⌁</span><i></i></div><h3>No saved devices</h3><p>Press Add device and select your mouse in the browser permission window. CoreHID will open its interfaces automatically.</p><button class="primary-button" id="add-empty">＋ Add a device</button></div></div>
         <div class="notice"><span class="notice-icon">i</span><div><strong>Why can one mouse expose multiple interfaces?</strong><p>Some USB devices expose more than one HID interface. CoreHID groups matching interfaces into one device card, while keeping the interfaces separate internally.</p></div></div>
+      </section>
+
+      <section class="page" id="page-dpi">
+        <div class="page-heading"><div><div class="eyebrow">HARDWARE <span>/</span> SENSOR CONFIGURATION</div><h1>DPI</h1><p class="page-description">Read, edit and apply onboard sensitivity stages.</p></div><span class="protocol-tag">SENSOR CONTROL</span></div>
+        <div id="dpi-workspace"></div>
       </section>
 
       <section class="page" id="page-lighting">
