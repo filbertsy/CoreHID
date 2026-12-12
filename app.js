@@ -415,7 +415,8 @@
         }
         devices = hidManager.snapshot();
         renderDevices();
-      }).catch(() => renderDevices());
+        renderLighting();
+      }).catch(() => { renderDevices(); renderLighting(); });
     }
   }
 
