@@ -2,10 +2,13 @@
   "use strict";
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-  const pages = ["overview", "devices"];
+  const pages = ["overview", "devices", "lighting"];
   let hidManager;
   let devices = [];
   let toastTimer;
+  let lightingConfig = null;
+  let lightingDevice = null;
+  let lightingBusy = false;
   const FORGOTTEN_KEY = "corehid:forgotten-devices";
 
   function forgottenDevices() {
@@ -155,6 +158,7 @@
       const result = await Promise.all(group.entries.map(entry => hidManager.connect(entry.device)));
       devices = hidManager.snapshot();
       renderDevices();
+      renderLighting();
       const opened = result.filter(entry => entry.state === "connected").length;
       notify(opened + " of " + result.length + " HID interface(s) connected.");
     }));
@@ -165,6 +169,7 @@
       await Promise.all(group.entries.map(entry => hidManager.disconnect(entry.device)));
       devices = hidManager.snapshot();
       renderDevices();
+      renderLighting();
       notify("Device disconnected. Its browser permission is still saved.");
     }));
 
@@ -189,6 +194,7 @@
       selected.forEach(entry => allowDeviceAgain(identityKey(entry.device)));
       devices = hidManager.snapshot();
       renderDevices();
+      renderLighting();
       const count = groupedDevices().length;
       notify(selected.length ? "Permission saved. " + count + " device card(s) available — press Connect when ready." : "No device selected.");
     } catch (error) {
@@ -209,7 +215,170 @@
     }
     devices = hidManager.snapshot();
     renderDevices();
+    renderLighting();
     notify(devices.length ? "Saved device permissions refreshed." : "No previously approved devices found.");
+  }
+
+
+  function supportedLightingEntries() {
+    return devices.filter(entry =>
+      entry.state === "connected" &&
+      window.CoreHID.Lighting.isSupported(entry.device)
+    );
+  }
+
+  function lightingSelectHtml(entries) {
+    return entries.map((entry, index) =>
+      '<option value="' + index + '">' +
+      escapeHtml(entry.device.productName || ("HID " + hex(entry.device.vendorId) + ":" + hex(entry.device.productId))) +
+      ' · ' + hex(entry.device.vendorId) + ":" + hex(entry.device.productId) + '</option>'
+    ).join("");
+  }
+
+  function renderLighting() {
+    const root = $("#lighting-workspace");
+    if (!root) return;
+    const entries = supportedLightingEntries();
+    if (!entries.length) {
+      lightingDevice = null;
+      lightingConfig = null;
+      root.innerHTML = '<div class="lighting-empty"><div class="empty-graphic"><span>✧</span></div><h3>No compatible connected mouse</h3><p>Connect a mouse exposing the SinoWealth vendor feature reports (usage page 0xFF00, report 0x05 and report 0x04 or 0x06). Supported vendor IDs: 258A and 3794.</p><button class="primary-button" data-lighting-goto-devices>Open Devices</button></div>';
+      const go = root.querySelector("[data-lighting-goto-devices]");
+      if (go) go.addEventListener("click", () => navigate("devices"));
+      return;
+    }
+
+    if (!lightingDevice || !entries.some(entry => entry.device === lightingDevice)) {
+      lightingDevice = entries[0].device;
+      lightingConfig = null;
+    }
+
+    const selectedIndex = entries.findIndex(entry => entry.device === lightingDevice);
+    const currentEffect = lightingConfig ? lightingConfig.effect : 0;
+    const effectOptions = window.CoreHID.Lighting.effects.map(effect =>
+      '<option value="' + effect.id + '"' + (effect.id === currentEffect ? " selected" : "") + '>' + effect.name + '</option>'
+    ).join("");
+
+    let controls = '<div class="lighting-read-state">' +
+      (lightingConfig ? '<span class="status-pill good">Configuration loaded</span><span class="mono">Report 0x' + lightingConfig.reportId.toString(16).padStart(2, "0") + ' · ' + lightingConfig.configSize + ' bytes</span>' :
+      '<span class="status-pill">Read the mouse configuration to begin</span>') + '</div>';
+
+    if (lightingConfig) {
+      const effect = window.CoreHID.Lighting.effects[currentEffect];
+      const setting = lightingConfig.params[currentEffect] || {};
+      const fields = [];
+      if (effect.params.includes("speed")) {
+        fields.push('<label class="lighting-field"><span>Speed <b id="lighting-speed-value">' + (setting.speed || 1) + '</b></span><input id="lighting-speed" type="range" min="1" max="3" step="1" value="' + (setting.speed || 1) + '"><small>1 · Slow &nbsp; 2 · Medium &nbsp; 3 · Fast</small></label>');
+      }
+      if (effect.params.includes("brightness")) {
+        fields.push('<label class="lighting-field"><span>Brightness <b id="lighting-brightness-value">' + (setting.brightness || 1) + '</b></span><input id="lighting-brightness" type="range" min="1" max="4" step="1" value="' + (setting.brightness || 1) + '"><small>1 · Low to 4 · High</small></label>');
+      }
+      if (effect.params.includes("direction")) {
+        fields.push('<label class="lighting-field"><span>Direction</span><select id="lighting-direction"><option value="0"' + (setting.direction === 0 ? " selected" : "") + '>Forward</option><option value="1"' + (setting.direction === 1 ? " selected" : "") + '>Reverse</option></select></label>');
+      }
+      if (effect.params.includes("colorCount")) {
+        fields.push('<label class="lighting-field"><span>Colour count <b id="lighting-count-value">' + (setting.colorCount || 1) + '</b></span><input id="lighting-count" type="range" min="1" max="7" step="1" value="' + (setting.colorCount || 1) + '"><small>Number of colours used by Breathing</small></label>');
+      }
+      if (effect.params.includes("colors")) {
+        const count = effect.colors;
+        const activeCount = currentEffect === 3 ? Math.max(1, Math.min(7, setting.colorCount || 1)) : count;
+        const colorInputs = Array.from({length: count}, (_, i) =>
+          '<label class="color-field"><span>Colour ' + (i + 1) + '</span><input type="color" data-lighting-color="' + i + '" value="' + (setting.colors[i] || "#ffffff") + '"' + (i >= activeCount ? ' disabled' : '') + '></label>'
+        ).join("");
+        fields.push('<div class="lighting-colors"><div class="lighting-field-heading">LED colours</div><div class="color-grid">' + colorInputs + '</div></div>');
+      }
+      controls += '<div class="lighting-controls">' + fields.join("") + '</div>';
+    }
+
+    root.innerHTML = '<div class="lighting-device-row"><label>Connected device<select id="lighting-device">' + lightingSelectHtml(entries) + '</select></label><button class="outline-button" id="lighting-read" ' + (lightingBusy ? "disabled" : "") + '>↻ Read settings</button></div>' +
+      '<div class="lighting-editor"><div class="lighting-editor-head"><div><div class="eyebrow">ONBOARD LIGHTING</div><h2>Lighting effects</h2><p>Read the current profile, adjust its lighting fields, then apply.</p></div><span class="protocol-tag">SinoWealth / HID</span></div>' +
+      (lightingConfig ? '<label class="lighting-effect-label">Lighting effect<select id="lighting-effect">' + effectOptions + '</select></label>' : '') +
+      controls +
+      '<div class="lighting-actions"><span id="lighting-status" role="status">Changes are not sent until Apply.</span><button class="primary-button" id="lighting-apply" ' + (!lightingConfig || lightingBusy ? "disabled" : "") + '>Apply lighting</button></div></div>' +
+      '<div class="lighting-footnote">CoreHID preserves unrecognized configuration bytes. Lighting protocol support is limited to devices matching the exposed SinoWealth vendor reports; model compatibility still depends on firmware.</div>';
+
+    const deviceSelect = $("#lighting-device", root);
+    deviceSelect.value = String(Math.max(0, selectedIndex));
+    deviceSelect.addEventListener("change", () => {
+      const next = entries[Number(deviceSelect.value)];
+      lightingDevice = next ? next.device : null;
+      lightingConfig = null;
+      renderLighting();
+    });
+
+    const readButton = $("#lighting-read", root);
+    readButton.addEventListener("click", readLightingConfig);
+
+    const effectSelect = $("#lighting-effect", root);
+    if (effectSelect) effectSelect.addEventListener("change", () => {
+      const next = Number(effectSelect.value);
+      lightingConfig.effect = next;
+      lightingConfig.effectName = window.CoreHID.Lighting.effects[next].name;
+      renderLighting();
+    });
+
+    const speed = $("#lighting-speed", root);
+    if (speed) speed.addEventListener("input", () => {
+      $("#lighting-speed-value", root).textContent = speed.value;
+      lightingConfig.params[lightingConfig.effect].speed = Number(speed.value);
+    });
+    const brightness = $("#lighting-brightness", root);
+    if (brightness) brightness.addEventListener("input", () => {
+      $("#lighting-brightness-value", root).textContent = brightness.value;
+      lightingConfig.params[lightingConfig.effect].brightness = Number(brightness.value);
+    });
+    const direction = $("#lighting-direction", root);
+    if (direction) direction.addEventListener("change", () => {
+      lightingConfig.params[lightingConfig.effect].direction = Number(direction.value);
+    });
+    const count = $("#lighting-count", root);
+    if (count) count.addEventListener("input", () => {
+      $("#lighting-count-value", root).textContent = count.value;
+      lightingConfig.params[lightingConfig.effect].colorCount = Number(count.value);
+      root.querySelectorAll("[data-lighting-color]").forEach(input => {
+        input.disabled = Number(input.dataset.lightingColor) >= Number(count.value);
+      });
+    });
+    root.querySelectorAll("[data-lighting-color]").forEach(input => input.addEventListener("input", () => {
+      lightingConfig.params[lightingConfig.effect].colors[Number(input.dataset.lightingColor)] = input.value;
+    }));
+
+    const applyButton = $("#lighting-apply", root);
+    if (applyButton) applyButton.addEventListener("click", applyLightingConfig);
+  }
+
+  async function readLightingConfig() {
+    if (!lightingDevice || lightingBusy) return;
+    lightingBusy = true;
+    renderLighting();
+    try {
+      lightingConfig = await window.CoreHID.Lighting.read(lightingDevice);
+      notify("Lighting configuration read from the mouse.");
+    } catch (error) {
+      notify("Lighting read failed: " + (error.message || "unknown error"));
+    } finally {
+      lightingBusy = false;
+      renderLighting();
+    }
+  }
+
+  async function applyLightingConfig() {
+    if (!lightingDevice || !lightingConfig || lightingBusy) return;
+    lightingBusy = true;
+    renderLighting();
+    try {
+      const effect = lightingConfig.effect;
+      const settings = {...(lightingConfig.params[effect] || {})};
+      settings.colors = settings.colors ? [...settings.colors] : undefined;
+      await window.CoreHID.Lighting.write(lightingDevice, lightingConfig, { effect, settings });
+      lightingConfig = await window.CoreHID.Lighting.read(lightingDevice);
+      notify("Lighting settings applied and read back from the mouse.");
+    } catch (error) {
+      notify("Lighting apply failed: " + (error.message || "unknown error"));
+    } finally {
+      lightingBusy = false;
+      renderLighting();
+    }
   }
 
   function init() {
@@ -219,14 +388,15 @@
     hidManager.addEventListener("change", () => {
       devices = hidManager.snapshot();
       renderDevices();
+      renderLighting();
     });
     hidManager.addEventListener("inputreport", () => {
       // Deliberately do not redraw the entire device list for every mouse movement.
     });
     hidManager.addEventListener("devicedisconnect", () => notify("A saved HID device was physically disconnected."));
 
-    $$(".nav-item[data-page]").forEach(button => button.addEventListener("click", () => navigate(button.dataset.page)));
-    $$("[data-goto]").forEach(button => button.addEventListener("click", () => navigate(button.dataset.goto)));
+    $(".nav-item[data-page]").forEach(button => button.addEventListener("click", () => { navigate(button.dataset.page); if (button.dataset.page === "lighting") renderLighting(); }));
+    $("[data-goto]").forEach(button => button.addEventListener("click", () => { navigate(button.dataset.goto); if (button.dataset.goto === "lighting") renderLighting(); }));
     $("#connect-main").addEventListener("click", addDevice);
     $("#add-device").addEventListener("click", addDevice);
     $("#refresh-devices").addEventListener("click", refreshDevices);
@@ -236,6 +406,7 @@
     $("#support-detail").textContent = available ? "WebHID available in this browser" : "Use HTTPS in a supported Chromium browser";
 
     renderDevices();
+    renderLighting();
     if (available) {
       hidManager.restore().then(async () => {
         const forgotten = forgottenDevices();
