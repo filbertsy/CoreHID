@@ -58,16 +58,24 @@
 
   function findTransport(device) {
     if (!device || !VENDOR_IDS.has(device.vendorId)) return null;
-    for (const collection of device.collections || []) {
-      if (collection.usagePage !== VENDOR_USAGE_PAGE) continue;
-      const reports = collection.featureReports || [];
-      const hasCommand = reports.some(report => report.reportId === REPORT_CMD);
-      const configReport = reports.some(report => report.reportId === REPORT_CONFIG_LONG)
-        ? REPORT_CONFIG_LONG
-        : reports.some(report => report.reportId === REPORT_CONFIG) ? REPORT_CONFIG : 0;
-      if (hasCommand && configReport) return { reportId: configReport };
-    }
-    return null;
+
+    // MouseFlash's implementation only requires a vendor-defined collection.
+    // Chromium does not consistently expose every feature report descriptor
+    // in that collection, so requiring reports 0x05 and 0x04 to appear together
+    // (or even requiring report 0x05 to be listed) incorrectly rejects some
+    // supported mice, including the Model D V1 (258A:0033).
+    const collections = device.collections || [];
+    const hasVendorCollection = collections.some(
+      collection => collection.usagePage === VENDOR_USAGE_PAGE
+    );
+    if (!hasVendorCollection) return null;
+
+    // The long configuration report may be exposed by a different collection.
+    // MouseFlash uses report 0x06 when present and otherwise defaults to 0x04.
+    const hasLongConfig = collections.some(collection =>
+      (collection.featureReports || []).some(report => report.reportId === REPORT_CONFIG_LONG)
+    );
+    return { reportId: hasLongConfig ? REPORT_CONFIG_LONG : REPORT_CONFIG };
   }
 
   function assertReady(device) {
