@@ -403,10 +403,18 @@
       const settings = {...(lightingConfig.params[effect] || {})};
       settings.colors = settings.colors ? [...settings.colors] : undefined;
       await window.CoreHID.Lighting.write(lightingDevice, lightingConfig, { effect, settings });
-      lightingConfig = await window.CoreHID.Lighting.read(lightingDevice);
-      notify("Lighting settings applied and read back from the mouse.");
+      try {
+        lightingConfig = await window.CoreHID.Lighting.read(lightingDevice);
+        notify("Lighting settings written and verified by reading them back.");
+      } catch (verifyError) {
+        notify("Write command sent, but verification read failed: " +
+          (verifyError && verifyError.name ? verifyError.name + ": " : "") +
+          (verifyError.message || "unknown read error"));
+      }
     } catch (error) {
-      notify("Lighting apply failed: " + (error.message || "unknown error"));
+      notify("Lighting write failed: " +
+        (error && error.name ? error.name + ": " : "") +
+        (error.message || "unknown HID error"));
     } finally {
       lightingBusy = false;
       renderLighting();
