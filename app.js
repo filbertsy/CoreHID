@@ -2,7 +2,7 @@
   "use strict";
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-  const pages = ["overview", "devices", "lighting", "dpi", "performance"];
+  const pages = ["overview", "devices", "lighting", "dpi", "performance", "buttons"];
   let hidManager;
   let devices = [];
   let toastTimer;
@@ -16,6 +16,10 @@
   let performanceDevice = null;
   let performanceBusy = false;
   let debounceSelection = "10";
+  let buttonDevice = null;
+  let buttonState = null;
+  let buttonBusy = false;
+  let macroDraft = { bank: 0, events: [] };
   const FORGOTTEN_KEY = "corehid:forgotten-devices";
 
   function forgottenDevices() {
@@ -48,6 +52,7 @@
     if (page === "lighting" && !hasConnectedLightingDevice()) page = "overview";
     if (page === "dpi" && !hasConnectedDpiDevice()) page = "overview";
     if (page === "performance" && !hasConnectedPerformanceDevice()) page = "overview";
+    if (page === "buttons" && !hasConnectedButtonsDevice()) page = "overview";
     $$(".page").forEach(el => el.classList.toggle("active-page", el.id === "page-" + page));
     $$(".nav-item[data-page]").forEach(el => el.classList.toggle("active", el.dataset.page === page));
     $("#breadcrumb-current").textContent = page[0].toUpperCase() + page.slice(1);
@@ -233,6 +238,8 @@
 
   function hasConnectedPerformanceDevice() { return supportedLightingEntries().some(entry => window.CoreHID.Performance.isSupported(entry.device)); }
 
+  function hasConnectedButtonsDevice() { return supportedLightingEntries().some(entry => window.CoreHID.Buttons.isSupported(entry.device)); }
+
   function syncLightingNavigation() {
     const available = hasConnectedLightingDevice();
     const navItem = document.querySelector('.nav-item[data-page="lighting"]');
@@ -244,6 +251,11 @@
     const performanceNav = document.querySelector(".nav-item[data-page=performance]");
     const performanceAvailable = hasConnectedPerformanceDevice();
     if (performanceNav) performanceNav.style.display = performanceAvailable ? "" : "none";
+    const buttonsNav = document.querySelector(".nav-item[data-page=buttons]");
+    const buttonsAvailable = hasConnectedButtonsDevice();
+    if (buttonsNav) buttonsNav.style.display = buttonsAvailable ? "" : "none";
+    const buttonsPage = $("#page-buttons");
+    if (!buttonsAvailable && buttonsPage && buttonsPage.classList.contains("active-page")) navigate("overview");
     const performancePage = $("#page-performance");
     if (!performanceAvailable && performancePage && performancePage.classList.contains("active-page")) navigate("overview");
     const dpiPage = $("#page-dpi");
@@ -558,6 +570,119 @@
     finally { performanceBusy=false;renderPerformance(); }
   }
 
+
+  const BUTTON_LABELS = ["Left Click","Right Click","Middle Click","Back","Forward","DPI"];
+  const ACTION_TYPES = [
+    ["disabled","Disabled"],["mouse","Mouse button"],["scroll-up","Scroll up"],["scroll-down","Scroll down"],
+    ["dpi-cycle","Cycle DPI"],["dpi-up","DPI up"],["dpi-down","DPI down"],["key","Keyboard key"],["macro","Macro"]
+  ];
+  const MACRO_STORAGE = "corehid:macro-drafts:v1";
+
+  function macroStorageKey(device) {
+    return MACRO_STORAGE + ":" + identityKey(device);
+  }
+  function loadMacroDraft(device, bank) {
+    try {
+      const all=JSON.parse(localStorage.getItem(macroStorageKey(device))||"{}");
+      const saved=all[String(bank)];
+      return Array.isArray(saved)?saved:[];
+    } catch (_) { return []; }
+  }
+  function saveMacroDraft(device, bank, events) {
+    const key=macroStorageKey(device);let all={};
+    try { all=JSON.parse(localStorage.getItem(key)||"{}"); } catch (_) {}
+    all[String(bank)]=events;localStorage.setItem(key,JSON.stringify(all));
+  }
+  function buttonActionType(action) {
+    if(!action)return "disabled";
+    if(action.type==="mouse")return "mouse";
+    if(action.type==="scroll")return action.dir<0?"scroll-down":"scroll-up";
+    if(action.type==="dpi")return ["dpi-cycle","dpi-up","dpi-down"][action.mode]||"dpi-cycle";
+    if(action.type==="key")return "key";
+    if(action.type==="macro")return "macro";
+    return "disabled";
+  }
+  function actionFromButtonRow(row) {
+    const type=$("[data-button-action]",row).value;
+    const value=$("[data-button-value]",row);
+    if(type==="mouse")return {type:"mouse",bits:Number(value.value)||1};
+    if(type==="scroll-up")return {type:"scroll",dir:1};
+    if(type==="scroll-down")return {type:"scroll",dir:-1};
+    if(type==="dpi-cycle")return {type:"dpi",mode:0};
+    if(type==="dpi-up")return {type:"dpi",mode:1};
+    if(type==="dpi-down")return {type:"dpi",mode:2};
+    if(type==="key")return {type:"key",mods:0,key:parseInt(value.value,16)||0};
+    if(type==="macro")return {type:"macro",bank:Number(value.value)||0,mode:1,count:1};
+    return {type:"disabled"};
+  }
+  function renderButtons() {
+    const root=$("#buttons-workspace");if(!root)return;
+    syncLightingNavigation();
+    const entries=supportedLightingEntries().filter(entry=>window.CoreHID.Buttons.isSupported(entry.device));
+    if(!entries.length){buttonDevice=null;buttonState=null;root.innerHTML='<div class="lighting-empty"><h3>No compatible mouse connected</h3><p>Connect a supported SinoWealth mouse to configure buttons and macros.</p></div>';return;}
+    if(!buttonDevice||!entries.some(e=>e.device===buttonDevice)){buttonDevice=entries[0].device;buttonState=null;macroDraft={bank:0,events:[]};}
+    const selected=entries.findIndex(e=>e.device===buttonDevice);
+    const opts=entries.map((e,i)=>'<option value="'+i+'"'+(i===selected?' selected':'')+'>'+escapeHtml(e.device.productName||"Compatible mouse")+'</option>').join("");
+    const actions=buttonState?buttonState.actions:[];
+    const rows=BUTTON_LABELS.map((name,i)=>{
+      const action=actions[i]||{type:"disabled"};
+      const selectedType=buttonActionType(action);
+      const options=ACTION_TYPES.map(([v,label])=>'<option value="'+v+'"'+(selectedType===v?' selected':'')+'>'+label+'</option>').join("");
+      let val=action.type==="mouse"?action.bits:action.type==="key"?action.key.toString(16).padStart(2,"0"):action.type==="macro"?action.bank:1;
+      const hint=selectedType==="key"?"HID usage (hex)":selectedType==="macro"?"Macro bank (0–7)":selectedType==="mouse"?"Button bitmask (1=left, 2=right, 4=middle, 8=back, 16=forward)":"Value";
+      return '<div class="button-map-row" data-button-row="'+i+'"><strong>'+name+'</strong><select data-button-action>'+options+'</select><label class="button-map-value"><span>'+hint+'</span><input data-button-value value="'+val+'" '+(["key","macro","mouse"].includes(selectedType)?"":"disabled")+'></label></div>';
+    }).join("");
+    const events=macroDraft.events.map((ev,i)=>'<div class="macro-event"><span>'+(i+1)+'.</span><b>'+({1:"Mouse",5:"Keyboard",6:"Modifier"}[ev.kind]||"Unknown")+' '+(ev.down?"Press":"Release")+'</b><code>0x'+Number(ev.code).toString(16).padStart(2,"0").toUpperCase()+'</code><small>'+ev.delay+' ms</small><button class="quiet-button" data-macro-remove="'+i+'">Remove</button></div>').join("");
+    root.innerHTML=
+      '<div class="lighting-device-row"><label>Compatible device<select id="buttons-device">'+opts+'</select></label><span class="status-pill good">Ready · auto-connected</span><button class="outline-button" id="buttons-read" '+(buttonBusy?'disabled':'')+'>↻ Read buttons</button></div>'+
+      '<div class="lighting-editor"><div class="lighting-editor-head"><div><div class="eyebrow">INPUT MAPPING</div><h2>Button assignments</h2><p>Read the current onboard map, change assignments, then apply.</p></div><div class="category-header-side"><img class="category-mouse-art" src="IMG_2773.png" alt="CoreHID compatible gaming mouse"><span class="protocol-tag">SinoWealth / HID</span></div></div>'+
+      (buttonState?'<div class="button-map-list">'+rows+'</div><div class="lighting-actions"><span>Unchanged slots retain their current mapping until Apply.</span><button class="primary-button" id="buttons-apply" '+(buttonBusy?'disabled':'')+'>Apply button map</button></div>':'<p class="performance-note">Read the current button map to load the mouse assignments.</p>')+
+      '</div><div class="lighting-editor macro-editor"><div class="lighting-editor-head"><div><div class="eyebrow">ONBOARD MACROS</div><h2>Macro editor</h2><p>Build a sequence manually and write it to one of eight onboard banks.</p></div><span class="protocol-tag">WRITE-ONLY BANKS</span></div>'+
+      '<div class="macro-toolbar"><label>Macro bank<select id="macro-bank">'+Array.from({length:8},(_,i)=>'<option value="'+i+'"'+(macroDraft.bank===i?' selected':'')+'>Bank '+(i+1)+'</option>').join("")+'</select></label><span class="performance-note">Drafts are saved in this browser; the mouse does not expose macro-bank readback.</span></div>'+
+      '<div class="macro-add-row"><label>Event type<select id="macro-kind"><option value="5">Keyboard key</option><option value="6">Modifier</option><option value="1">Mouse button</option></select></label><label>Code / usage (hex)<input id="macro-code" value="04" maxlength="2"></label><label>Action<select id="macro-down"><option value="1">Press</option><option value="0">Release</option></select></label><label>Delay (ms)<input id="macro-delay" type="number" min="1" max="4095" value="20"></label><button class="outline-button" id="macro-add">＋ Add event</button></div>'+
+      '<div class="macro-event-list">'+(events||'<p class="performance-note">No events yet. Add a keyboard, modifier, or mouse event above.</p>')+'</div>'+
+      '<div class="lighting-actions"><span id="macro-count">'+macroDraft.events.length+' / 168 events · browser draft</span><button class="primary-button" id="macro-write" '+(!macroDraft.events.length||buttonBusy?'disabled':'')+'>Write macro to mouse</button></div>'+
+      '<div class="lighting-footnote">Macro banks cannot be read back. Writing replaces the selected bank. Keep sequences short and test assignments carefully.</div></div>';
+    $("#buttons-device",root).addEventListener("change",e=>{buttonDevice=entries[Number(e.target.value)].device;buttonState=null;macroDraft={bank:0,events:[]};renderButtons();});
+    $("#buttons-read",root).addEventListener("click",readButtons);
+    if(buttonState){
+      root.querySelectorAll("[data-button-action]").forEach(sel=>sel.addEventListener("change",()=>{const row=sel.closest("[data-button-row]");const input=$("[data-button-value]",row);const type=sel.value;input.disabled=!["key","macro","mouse"].includes(type);row.querySelector(".button-map-value span").textContent=type==="key"?"HID usage (hex)":type==="macro"?"Macro bank (0–7)":type==="mouse"?"Button bitmask":"Value";}));
+      $("#buttons-apply",root).addEventListener("click",applyButtons);
+    }
+    $("#macro-bank",root).addEventListener("change",e=>{macroDraft.bank=Number(e.target.value);macroDraft.events=loadMacroDraft(buttonDevice,macroDraft.bank);renderButtons();});
+    $("#macro-add",root).addEventListener("click",()=>{
+      if(macroDraft.events.length>=168){notify("Macro bank is full (168 events).");return;}
+      const code=parseInt($("#macro-code",root).value,16),delay=Number($("#macro-delay",root).value);
+      if(!Number.isInteger(code)||code<0||code>255||!Number.isInteger(delay)||delay<1||delay>4095){notify("Enter a valid 1-byte hex code and delay from 1–4095 ms.");return;}
+      macroDraft.events.push({kind:Number($("#macro-kind",root).value),code,down:$("#macro-down",root).value==="1",delay});
+      saveMacroDraft(buttonDevice,macroDraft.bank,macroDraft.events);renderButtons();
+    });
+    root.querySelectorAll("[data-macro-remove]").forEach(btn=>btn.addEventListener("click",()=>{macroDraft.events.splice(Number(btn.dataset.macroRemove),1);saveMacroDraft(buttonDevice,macroDraft.bank,macroDraft.events);renderButtons();}));
+    $("#macro-write",root).addEventListener("click",writeMacro);
+  }
+  async function readButtons(){
+    if(!buttonDevice||buttonBusy)return;buttonBusy=true;renderButtons();
+    try{buttonState=await window.CoreHID.Buttons.read(buttonDevice);notify("Button assignments read from the mouse.");}
+    catch(error){notify("Button read failed: "+(error.message||"unknown error"));}
+    finally{buttonBusy=false;renderButtons();}
+  }
+  async function applyButtons(){
+    if(!buttonDevice||!buttonState||buttonBusy)return;
+    const rows=$("#buttons-workspace [data-button-row]");
+    const actions=rows.map(row=>actionFromButtonRow(row));
+    buttonBusy=true;renderButtons();
+    try{await window.CoreHID.Buttons.write(buttonDevice,buttonState,actions);buttonState=await window.CoreHID.Buttons.read(buttonDevice);notify("Button map written and verified.");}
+    catch(error){notify("Button write failed: "+(error.message||"unknown error"));}
+    finally{buttonBusy=false;renderButtons();}
+  }
+  async function writeMacro(){
+    if(!buttonDevice||!macroDraft.events.length||buttonBusy)return;
+    buttonBusy=true;renderButtons();
+    try{await window.CoreHID.Buttons.writeMacro(buttonDevice,macroDraft.bank,macroDraft.events);notify("Macro bank "+(macroDraft.bank+1)+" written. It cannot be read back from the mouse.");}
+    catch(error){notify("Macro write failed: "+(error.message||"unknown error"));}
+    finally{buttonBusy=false;renderButtons();}
+  }
+
   function init() {
     hidManager = new window.CoreHID.HIDManager();
     devices = hidManager.snapshot();
@@ -568,14 +693,15 @@
       renderLighting();
       renderDpi();
       renderPerformance();
+      renderButtons();
     });
     hidManager.addEventListener("inputreport", () => {
       // Deliberately do not redraw the entire device list for every mouse movement.
     });
     hidManager.addEventListener("devicedisconnect", () => notify("A saved HID device was physically disconnected."));
 
-    document.querySelectorAll(".nav-item[data-page]").forEach(button => button.addEventListener("click", () => { navigate(button.dataset.page); if (button.dataset.page === "lighting") renderLighting(); if (button.dataset.page === "dpi") renderDpi(); if (button.dataset.page === "performance") renderPerformance(); }));
-    document.querySelectorAll("[data-goto]").forEach(button => button.addEventListener("click", () => { navigate(button.dataset.goto); if (button.dataset.goto === "lighting") renderLighting(); if (button.dataset.goto === "dpi") renderDpi(); if (button.dataset.goto === "performance") renderPerformance(); }));
+    document.querySelectorAll(".nav-item[data-page]").forEach(button => button.addEventListener("click", () => { navigate(button.dataset.page); if (button.dataset.page === "lighting") renderLighting(); if (button.dataset.page === "dpi") renderDpi(); if (button.dataset.page === "performance") renderPerformance(); if (button.dataset.page === "buttons") renderButtons(); }));
+    document.querySelectorAll("[data-goto]").forEach(button => button.addEventListener("click", () => { navigate(button.dataset.goto); if (button.dataset.goto === "lighting") renderLighting(); if (button.dataset.goto === "dpi") renderDpi(); if (button.dataset.goto === "performance") renderPerformance(); if (button.dataset.goto === "buttons") renderButtons(); }));
     $("#connect-main").addEventListener("click", addDevice);
     $("#add-device").addEventListener("click", addDevice);
     $("#refresh-devices").addEventListener("click", refreshDevices);
@@ -588,6 +714,7 @@
     renderLighting();
     renderDpi();
     renderPerformance();
+    renderButtons();
     if (available) {
       hidManager.restore().then(async () => {
         const forgotten = forgottenDevices();
@@ -599,6 +726,7 @@
         renderLighting();
         renderDpi();
         renderPerformance();
+        renderButtons();
         const failed = devices.filter(entry => entry.error);
         if (failed.length) notify(failed.length + " HID interface(s) could not auto-connect. See interface details.");
       }).catch(error => {
@@ -607,6 +735,7 @@
         renderLighting();
         renderDpi();
         renderPerformance();
+        renderButtons();
       });
     }
   }
