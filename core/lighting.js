@@ -168,15 +168,16 @@
 
     if (spec.mode !== undefined) {
       const old = raw[spec.mode];
-      const speed = setting.speed ?? (old & 0x0f);
-      const brightness = setting.brightness ?? ((old >> 4) & 0x0f);
-      if (!Number.isInteger(speed) || speed < 1 || speed > 3) {
+      const params = EFFECTS[effect].params;
+      const speed = params.includes("speed") ? (setting.speed || 1) : (old & 0x0f);
+      const brightness = params.includes("brightness") ? (setting.brightness || 1) : ((old >> 4) & 0x0f);
+      if (params.includes("speed") && (!Number.isInteger(speed) || speed < 1 || speed > 3)) {
         throw new RangeError("Speed must be between 1 and 3.");
       }
-      if (!Number.isInteger(brightness) || brightness < 1 || brightness > 4) {
+      if (params.includes("brightness") && (!Number.isInteger(brightness) || brightness < 1 || brightness > 4)) {
         throw new RangeError("Brightness must be between 1 and 4.");
       }
-      raw[spec.mode] = (brightness << 4) | speed;
+      raw[spec.mode] = ((brightness & 0x0f) << 4) | (speed & 0x0f);
     }
     if (spec.dir !== undefined && setting.direction !== undefined) {
       if (!Number.isInteger(setting.direction) || setting.direction < 0 || setting.direction > 255) {
@@ -185,7 +186,7 @@
       raw[spec.dir] = setting.direction;
     }
     if (spec.countAt !== undefined && setting.colorCount !== undefined) {
-      const count = Number(setting.colorCount);
+      const count = Number(setting.colorCount || 1);
       if (!Number.isInteger(count) || count < 1 || count > spec.count) {
         throw new RangeError("Breathing colour count must be between 1 and 7.");
       }
