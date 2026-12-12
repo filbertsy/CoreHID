@@ -22,41 +22,18 @@
       return [...this.entries.values()];
     }
 
-    emitChange(detail = {}) {
-      this.dispatchEvent(new CustomEvent("change", { detail: { devices: this.snapshot(), ...detail } }));
+    emitChange(reason) {
+      this.dispatchEvent(new CustomEvent("change", {
+        detail: { devices: this.snapshot(), reason }
+      }));
     }
 
-    async requestDevices() {
-      if (!this.supported) {
-        const error = new Error("WebHID requires a supported browser and a secure HTTPS page.");
-        error.name = "NotSupportedError";
-        throw error;
-      }
-      // Must be called directly from a user click so the browser can show its permission prompt.
-      const selected = await this.hid.requestDevice({ filters: [] });
-      const results = [];
-      for (const device of selected) {
-        results.push(await this.attach(device));
-      }
-      this.emitChange({ reason: "permission-granted" });
-      return results;
-    }
-
-    async restore() {
-      if (!this.supported) return [];
-      const granted = await this.hid.getDevices();
-      const results = [];
-      for (const device of granted) results.push(await this.attach(device));
-      this.emitChange({ reason: "restored" });
-      return results;
-    }
-
-    async attach(device) {
+    save(device) {
       let entry = this.entries.get(device);
       if (!entry) {
         entry = {
           device,
-          state: "opening",
+          state: device.opened ? "connected" : "saved",
           error: null,
           inputReportCount: 0,
           lastInputAt: null,
@@ -65,22 +42,51 @@
         entry.onInputReport = () => {
           entry.inputReportCount += 1;
           entry.lastInputAt = Date.now();
-          this.dispatchEvent(new CustomEvent("inputreport", { detail: { device, count: entry.inputReportCount } }));
+          this.dispatchEvent(new CustomEvent("inputreport", {
+            detail: { device, count: entry.inputReportCount }
+          }));
         };
         this.entries.set(device, entry);
+      } else if (device.opened) {
+        entry.state = "connected";
       }
+      return entry;
+    }
 
+    async requestDevices() {
+      if (!this.supported) {
+        const error = new Error("WebHID requires a supported browser and a secure HTTPS page.");
+        error.name = "NotSupportedError";
+        throw error;
+      }
+      // Request permission only. The user must press Connect on the device card
+      // before CoreHID opens the HID interface.
+      const selected = await this.hid.requestDevice({ filters: [] });
+      const entries = selected.map(device => this.save(device));
+      this.emitChange("permission-saved");
+      return entries;
+    }
+
+    async restore() {
+      if (!this.supported) return [];
+      const granted = await this.hid.getDevices();
+      const entries = granted.map(device => this.save(device));
+      this.emitChange("permissions-restored");
+      return entries;
+    }
+
+    async connect(device) {
+      const entry = this.save(device);
       if (device.opened) {
         entry.state = "connected";
         entry.error = null;
-        this.emitChange({ reason: "already-open" });
+        this.emitChange("already-connected");
         return entry;
       }
-
+      entry.state = "opening";
+      entry.error = null;
+      this.emitChange("opening");
       try {
-        entry.state = "opening";
-        entry.error = null;
-        this.emitChange({ reason: "opening" });
         await device.open();
         device.addEventListener("inputreport", entry.onInputReport);
         entry.state = "connected";
@@ -88,8 +94,7 @@
         entry.state = "error";
         entry.error = error && error.message ? error.message : "The browser could not open this HID interface.";
       }
-
-      this.emitChange({ reason: "attached" });
+      this.emitChange("connected");
       return entry;
     }
 
@@ -99,19 +104,33 @@
       device.removeEventListener("inputreport", entry.onInputReport);
       try {
         if (device.opened) await device.close();
-        entry.state = "disconnected";
+        entry.state = "saved";
         entry.error = null;
       } catch (error) {
         entry.state = "error";
         entry.error = error && error.message ? error.message : "Could not close this HID connection.";
       }
-      this.entries.delete(device);
-      this.emitChange({ reason: "closed" });
+      this.emitChange("disconnected");
+      return entry;
     }
 
-    async handleConnect(device) {
-      // Only devices previously approved by the user can reach this event.
-      await this.attach(device);
+    async forget(device) {
+      const entry = this.entries.get(device);
+      if (!entry) return;
+      if (device.opened) {
+        try { await device.close(); } catch (_) {}
+      }
+      device.removeEventListener("inputreport", entry.onInputReport);
+      this.entries.delete(device);
+      this.emitChange("forgotten");
+    }
+
+    handleConnect(device) {
+      // A reconnect event means a previously permitted device is available again.
+      const entry = this.entries.get(device) || this.save(device);
+      entry.state = device.opened ? "connected" : "saved";
+      entry.error = null;
+      this.emitChange("physical-connect");
       this.dispatchEvent(new CustomEvent("deviceconnect", { detail: { device } }));
     }
 
@@ -119,10 +138,9 @@
       const entry = this.entries.get(device);
       if (entry) {
         device.removeEventListener("inputreport", entry.onInputReport);
-        entry.state = "disconnected";
-        this.entries.delete(device);
+        entry.state = "saved";
       }
-      this.emitChange({ reason: "physical-disconnect" });
+      this.emitChange("physical-disconnect");
       this.dispatchEvent(new CustomEvent("devicedisconnect", { detail: { device } }));
     }
 
