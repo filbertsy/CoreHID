@@ -30,7 +30,7 @@
       <div class="sidebar-bottom">
         <div class="connection-card">
           <div class="connection-top"><span class="status-dot" id="connection-dot"></span><span id="connection-label">No device connected</span></div>
-          <p id="connection-subtitle">Add a device to save its browser permission.</p>
+          <p id="connection-subtitle">Add a device to grant browser permission for automatic connection.</p>
           <button class="text-button" data-goto="devices">Manage devices <span>↗</span></button>
         </div>
         <a class="github-link" href="https://github.com/filbertsy/CoreHID" target="_blank" rel="noreferrer"><span>⌘</span> GitHub repository <span class="external">↗</span></a>
@@ -46,11 +46,11 @@
 
       <section class="page active-page" id="page-overview">
         <div class="page-heading">
-          <div><div class="eyebrow">CONTROL CENTER <span>/</span> OVERVIEW</div><h1>Device overview.</h1><p class="page-description">Discover, save and connect HID devices from one place.</p></div>
+          <div><div class="eyebrow">CONTROL CENTER <span>/</span> OVERVIEW</div><h1>Device overview.</h1><p class="page-description">Discover devices and manage their automatically restored HID connections.</p></div>
           <button class="primary-button" id="connect-main"><span>＋</span> Add device</button>
         </div>
         <div class="hero-panel">
-          <div class="hero-copy"><div class="hero-kicker"><span class="live-dot"></span> CORE ENGINE <span class="mono">V0.2.0</span></div><h2>Your hardware.<br><em>One workspace.</em></h2><p>CoreHID discovers browser-accessible HID interfaces and keeps their permissions available for later connections.</p><button class="hero-button" data-goto="devices">Open device manager <span>→</span></button></div>
+          <div class="hero-copy"><div class="hero-kicker"><span class="live-dot"></span> CORE ENGINE <span class="mono">V0.2.0</span></div><h2>Your hardware.<br><em>One workspace.</em></h2><p>CoreHID discovers browser-accessible HID interfaces and automatically opens permitted devices when available.</p><button class="hero-button" data-goto="devices">Open device manager <span>→</span></button></div>
           <div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit orbit-three"></div><div class="crosshair">＋</div><div class="mouse-illustration"><div class="mouse-wheel"></div><div class="mouse-seam"></div><div class="mouse-light"></div></div><div class="art-label label-top">HID / USB</div><div class="art-label label-bottom">DEVICE LAYER <b>01</b></div></div>
         </div>
         <div class="section-title-row"><div><div class="eyebrow">YOUR HARDWARE</div><h2 class="section-title">Device status</h2></div><button class="quiet-button" data-goto="devices">Manage devices <span>→</span></button></div>
@@ -62,16 +62,16 @@
         <div class="section-title-row compact"><div><div class="eyebrow">HOW IT WORKS</div><h2 class="section-title">Three simple steps</h2></div></div>
         <div class="steps-grid">
           <div class="step-card"><span class="step-number">01</span><div class="step-icon">＋</div><h3>Add device</h3><p>Choose a device in the browser permission window. CoreHID saves that permission.</p></div>
-          <div class="step-card"><span class="step-number">02</span><div class="step-icon">⌁</div><h3>Connect</h3><p>Press Connect on its device card when you want to open its HID interface.</p></div>
+          <div class="step-card"><span class="step-number">02</span><div class="step-icon">⌁</div><h3>Auto-connect</h3><p>Permitted interfaces open automatically when the device is available.</p></div>
           <div class="step-card"><span class="step-number">03</span><div class="step-icon">⌕</div><h3>Inspect</h3><p>Review identifiers and the report collections exposed by the browser.</p></div>
         </div>
         <div class="notice"><span class="notice-icon">i</span><div><strong>Device inspection only</strong><p>CoreHID manages HID permissions and connections, and can configure lighting on compatible SinoWealth-based mice.</p></div></div>
       </section>
 
       <section class="page" id="page-devices">
-        <div class="page-heading"><div><div class="eyebrow">HARDWARE <span>/</span> DEVICE MANAGER</div><h1>Devices</h1><p class="page-description">Add a device once, then connect or disconnect it whenever you need.</p></div><button class="primary-button" id="add-device"><span>＋</span> Add device</button></div>
+        <div class="page-heading"><div><div class="eyebrow">HARDWARE <span>/</span> DEVICE MANAGER</div><h1>Devices</h1><p class="page-description">Add a device once. CoreHID automatically reconnects its permitted interfaces when available.</p></div><button class="primary-button" id="add-device"><span>＋</span> Add device</button></div>
         <div class="device-toolbar"><div class="toolbar-title">SAVED DEVICES <span class="count-chip" id="devices-total">0</span></div><button class="quiet-button" id="refresh-devices">↻ Refresh list</button></div>
-        <div id="device-list" class="device-list"><div class="empty-state"><div class="empty-graphic"><span>⌁</span><i></i></div><h3>No saved devices</h3><p>Press Add device and select your mouse in the browser permission window. It will be saved here without opening the connection.</p><button class="primary-button" id="add-empty">＋ Add a device</button></div></div>
+        <div id="device-list" class="device-list"><div class="empty-state"><div class="empty-graphic"><span>⌁</span><i></i></div><h3>No saved devices</h3><p>Press Add device and select your mouse in the browser permission window. CoreHID will open its interfaces automatically.</p><button class="primary-button" id="add-empty">＋ Add a device</button></div></div>
         <div class="notice"><span class="notice-icon">i</span><div><strong>Why can one mouse expose multiple interfaces?</strong><p>Some USB devices expose more than one HID interface. CoreHID groups matching interfaces into one device card, while keeping the interfaces separate internally.</p></div></div>
       </section>
 
