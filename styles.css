@@ -4,3 +4,9 @@
 .usb-connected-indicator{width:9px;height:9px;flex:0 0 9px;border-radius:50%;background:#62e6a1;box-shadow:0 0 12px #62e6a188}
 .usb-connected-banner strong{display:block;font-size:11px;font-weight:800;letter-spacing:.2px}
 .usb-connected-banner small{display:block;margin-top:3px;color:#9ed9ba;font-size:9px;line-height:1.5}
+
+/* Physical USB presence when a permission is saved but the device is absent */
+.usb-missing-banner{display:flex;align-items:center;gap:12px;margin:14px 0 5px;padding:13px 16px;background:#3a2023;border:1px solid #7b3c43;border-radius:8px;color:#ffd1d4}
+.usb-missing-indicator{width:9px;height:9px;flex:0 0 9px;border-radius:50%;background:#ff737d;box-shadow:0 0 12px #ff737d66}
+.usb-missing-banner strong{display:block;font-size:11px;font-weight:800;letter-spacing:.2px}
+.usb-missing-banner small{display:block;margin-top:3px;color:#e5aeb2;font-size:9px;line-height:1.5}
